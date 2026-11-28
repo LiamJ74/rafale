@@ -18,9 +18,38 @@
 | Partie | État |
 | --- | --- |
 | [`extension/`](extension) — extension navigateur (Chromium, Manifest V3) | ✅ Disponible |
+| [`macos/`](macos) — app macOS (SwiftUI + aria2) | ✅ Disponible |
 | [`android/`](android) — app Android (Kotlin, Compose) | ✅ Disponible |
-| App macOS (SwiftUI + aria2) | 🚧 En finition, arrive dans ce dépôt |
 | App Windows (WPF, .NET) | 🚧 En finition, arrive dans ce dépôt |
+
+## macOS
+
+<p align="center">
+  <img src="docs/screenshots/macos-stats.png" width="760" alt="Statistiques sur macOS">
+</p>
+<p align="center">
+  <img src="docs/screenshots/macos-cloud.png" width="760" alt="Envois cloud sur macOS">
+</p>
+
+- **Jusqu'à 16 connexions par fichier** grâce à [aria2](https://aria2.github.io/), pause / reprise, limite de vitesse, téléchargements simultanés, rangement automatique par type de fichier.
+- **Les téléchargements capturés** arrivent dans un petit panneau flottant : télécharger tout de suite ou plus tard.
+- **Torrents** (liens magnet et fichiers `.torrent`) avec des réglages façon µTorrent et le choix des fichiers ; Rafale peut ouvrir les liens magnet par défaut.
+- **Flux vidéo** (HLS) enregistrés en MP4 via ffmpeg s'il est installé.
+- **Stockage cloud** : S3 compatible, WebDAV, FTP/FTPS, SFTP et SCP — envoi automatique, téléchargement direct dans un stockage, envoi manuel vers plusieurs stockages, et une seule liste de tout ce qui a été envoyé. Secrets dans le Trousseau macOS.
+- **Statistiques** par jour et par type, **recherche** (⌘F), notifications, SHA-256 des fichiers terminés.
+- En français, anglais, espagnol et portugais.
+
+### Compilation et installation
+
+Il faut macOS 14 ou plus et les outils en ligne de commande de Xcode.
+
+```sh
+brew install aria2            # et ffmpeg pour les flux vidéo
+cd macos
+./make-app.sh                 # compile et installe ~/Applications/Rafale.app
+```
+
+Au premier lancement, Rafale installe le connecteur des navigateurs ; il reste à charger l'extension (voir plus bas). L'app est signée ad hoc, ou avec une identité de signature locale nommée **Rafale Dev** si elle existe dans ton trousseau (recommandé : l'accès au Trousseau survit alors aux recompilations).
 
 ## Android
 

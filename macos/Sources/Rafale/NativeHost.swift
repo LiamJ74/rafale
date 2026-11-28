@@ -1,0 +1,41 @@
+import Foundation
+
+/// Déclare rafale-host auprès des navigateurs (manifests native messaging).
+enum NativeHost {
+    static let name = "com.liamj74.rafale"   // = com.LiamJ74.rafale : Chrome exige des minuscules
+    static let legacyName = "com.liam.rafale"
+    static let chromeExtensionID = "dkiljjhljialmobebpknmeofpdcilllm"   // fixé par "key" dans extension/manifest.json
+
+    static let chromiumDirs = [
+        "Google/Chrome", "Google/Chrome Beta", "Chromium", "BraveSoftware/Brave-Browser",
+        "Vivaldi", "Microsoft Edge", "Arc/User Data",
+    ]
+
+    static var hostPath: String {
+        Bundle.main.bundleURL.appendingPathComponent("Contents/MacOS/rafale-host").path
+    }
+
+    static var extensionDir: URL? {
+        Bundle.main.resourceURL?.appendingPathComponent("extension")
+    }
+
+    static func install() {
+        let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        let chrome: [String: Any] = [
+            "name": name, "description": "Rafale", "path": hostPath, "type": "stdio",
+            "allowed_origins": ["chrome-extension://\(chromeExtensionID)/"],
+        ]
+        for d in chromiumDirs { write(chrome, browserDir: support.appendingPathComponent(d)) }
+    }
+
+    private static func write(_ manifest: [String: Any], browserDir: URL) {
+        let fm = FileManager.default
+        guard fm.fileExists(atPath: browserDir.path) else { return }  // navigateur absent
+        let dir = browserDir.appendingPathComponent("NativeMessagingHosts")
+        try? fm.createDirectory(at: dir, withIntermediateDirectories: true)
+        if let d = try? JSONSerialization.data(withJSONObject: manifest, options: [.prettyPrinted, .withoutEscapingSlashes]) {
+            try? d.write(to: dir.appendingPathComponent("\(name).json"))
+        }
+        try? fm.removeItem(at: dir.appendingPathComponent("\(legacyName).json"))   // ancien nom
+    }
+}

@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>%lld actifs</key>
+    <dict>
+        <key>NSStringLocalizedFormatKey</key><string>%#@n@</string>
+        <key>n</key>
+        <dict>
+            <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+            <key>NSStringFormatValueTypeKey</key><string>lld</string>
+            <key>one</key><string>%lld ativo</string>
+            <key>other</key><string>%lld ativos</string>
+        </dict>
+    </dict>
+    <key>%lld connexions</key>
+    <dict>
+        <key>NSStringLocalizedFormatKey</key><string>%#@n@</string>
+        <key>n</key>
+        <dict>
+            <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+            <key>NSStringFormatValueTypeKey</key><string>lld</string>
+            <key>one</key><string>%lld conexão</string>
+            <key>other</key><string>%lld conexões</string>
+        </dict>
+    </dict>
+    <key>%lld pairs</key>
+    <dict>
+        <key>NSStringLocalizedFormatKey</key><string>%#@n@</string>
+        <key>n</key>
+        <dict>
+            <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+            <key>NSStringFormatValueTypeKey</key><string>lld</string>
+            <key>one</key><string>%lld par</string>
+            <key>other</key><string>%lld pares</string>
+        </dict>
+    </dict>
+    <key>%lld sources</key>
+    <dict>
+        <key>NSStringLocalizedFormatKey</key><string>%#@n@</string>
+        <key>n</key>
+        <dict>
+            <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+            <key>NSStringFormatValueTypeKey</key><string>lld</string>
+            <key>one</key><string>%lld fonte</string>
+            <key>other</key><string>%lld fontes</string>
+        </dict>
+    </dict>
+    <key>%lld liens prêts</key>
+    <dict>
+        <key>NSStringLocalizedFormatKey</key><string>%#@n@</string>
+        <key>n</key>
+        <dict>
+            <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+            <key>NSStringFormatValueTypeKey</key><string>lld</string>
+            <key>one</key><string>%lld link pronto</string>
+            <key>other</key><string>%lld links prontos</string>
+        </dict>
+    </dict>
+    <key>%lld sélectionnés</key>
+    <dict>
+        <key>NSStringLocalizedFormatKey</key><string>%#@n@</string>
+        <key>n</key>
+        <dict>
+            <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+            <key>NSStringFormatValueTypeKey</key><string>lld</string>
+            <key>one</key><string>%lld selecionado</string>
+            <key>other</key><string>%lld selecionados</string>
+        </dict>
+    </dict>
+    <key>%lld fichiers</key>
+    <dict>
+        <key>NSStringLocalizedFormatKey</key><string>%#@n@</string>
+        <key>n</key>
+        <dict>
+            <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+            <key>NSStringFormatValueTypeKey</key><string>lld</string>
+            <key>one</key><string>%lld ficheiro</string>
+            <key>other</key><string>%lld ficheiros</string>
+        </dict>
+    </dict>
+    <key>%lld fichiers · %@</key>
+    <dict>
+        <key>NSStringLocalizedFormatKey</key><string>%#@n@ · %@</string>
+        <key>n</key>
+        <dict>
+            <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+            <key>NSStringFormatValueTypeKey</key><string>lld</string>
+            <key>one</key><string>%lld ficheiro</string>
+            <key>other</key><string>%lld ficheiros</string>
+        </dict>
+    </dict>
+</dict>
+</plist>

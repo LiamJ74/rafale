@@ -24,9 +24,38 @@
 | Part | Status |
 | --- | --- |
 | [`extension/`](extension) — browser extension (Chromium, Manifest V3) | ✅ Available |
+| [`macos/`](macos) — macOS app (SwiftUI + aria2) | ✅ Available |
 | [`android/`](android) — Android app (Kotlin, Compose) | ✅ Available |
-| macOS app (SwiftUI + aria2) | 🚧 Being finished, coming to this repo |
 | Windows app (WPF, .NET) | 🚧 Being finished, coming to this repo |
+
+## macOS
+
+<p align="center">
+  <img src="docs/screenshots/macos-stats.png" width="760" alt="Statistics on macOS">
+</p>
+<p align="center">
+  <img src="docs/screenshots/macos-cloud.png" width="760" alt="Cloud uploads on macOS">
+</p>
+
+- **Up to 16 connections per file** through [aria2](https://aria2.github.io/), pause / resume, speed limit, simultaneous downloads, automatic sorting into folders by file type.
+- **Captured downloads** arrive in a small floating panel: download now or keep for later.
+- **Torrents** (magnet links and `.torrent` files) with µTorrent‑style settings and per‑file selection; Rafale can be the default magnet handler.
+- **Video streams** (HLS) saved to MP4 through ffmpeg when it is installed.
+- **Cloud storage**: S3‑compatible, WebDAV, FTP/FTPS, SFTP and SCP — automatic upload, download straight to a storage, manual upload to several storages, and one list of everything uploaded. Secrets live in the macOS Keychain.
+- **Statistics** by day and file type, **search** (⌘F), notifications, SHA‑256 of finished files.
+- English, French, Spanish and Portuguese.
+
+### Build and install
+
+Requires macOS 14+ and Xcode command line tools.
+
+```sh
+brew install aria2            # ffmpeg too, for video streams
+cd macos
+./make-app.sh                 # builds and installs ~/Applications/Rafale.app
+```
+
+On first launch Rafale registers the browser connector; then load the extension (see below). The app is signed ad hoc, or with a local code‑signing identity named **Rafale Dev** if one exists in your keychain (recommended, so Keychain access survives rebuilds).
 
 ## Android
 
