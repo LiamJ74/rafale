@@ -20,7 +20,7 @@
 | [`extension/`](extension) — extension navigateur (Chromium, Manifest V3) | ✅ Disponible |
 | [`macos/`](macos) — app macOS (SwiftUI + aria2) | ✅ Disponible |
 | [`android/`](android) — app Android (Kotlin, Compose) | ✅ Disponible |
-| App Windows (WPF, .NET) | 🚧 En finition, arrive dans ce dépôt |
+| [`windows/`](windows) — app Windows (WPF, .NET 10) | ✅ Disponible |
 
 ## macOS
 
@@ -50,6 +50,30 @@ cd macos
 ```
 
 Au premier lancement, Rafale installe le connecteur des navigateurs ; il reste à charger l'extension (voir plus bas). L'app est signée ad hoc, ou avec une identité de signature locale nommée **Rafale Dev** si elle existe dans ton trousseau (recommandé : l'accès au Trousseau survit alors aux recompilations).
+
+## Windows
+
+<p align="center">
+  <img src="docs/screenshots/windows-list.png" width="760" alt="Rafale sous Windows">
+</p>
+<p align="center">
+  <img src="docs/screenshots/windows-stats.png" width="760" alt="Statistiques sous Windows">
+</p>
+
+La même app que sur macOS — moteur aria2, panneau de capture, torrents, stockage cloud (secrets protégés par DPAPI), statistiques, recherche (Ctrl+F) — en app WPF native pour Windows 10/11 (x64 et ARM64). Fermer la fenêtre laisse Rafale tourner dans la zone de notification. Elle s'installe pour l'utilisateur, sans droits administrateur, et enregistre `rafale://`, `magnet:`, `.torrent` et le connecteur des navigateurs dans HKCU.
+
+### Compilation et installation
+
+Il faut le SDK .NET 10 (compile depuis Windows, macOS ou Linux).
+
+```sh
+cd windows
+vendor/get-aria2.sh   # build officiel d'aria2 1.37.0, empreinte vérifiée
+cd src
+dotnet publish -c Release -r win-arm64 --self-contained -p:PublishSingleFile=true -o ../dist   # ou -r win-x64
+```
+
+Puis sous Windows : `powershell -ExecutionPolicy Bypass -File dist\install.ps1` installe dans `%LOCALAPPDATA%\Programs\Rafale` et ajoute un raccourci au menu Démarrer.
 
 ## Android
 

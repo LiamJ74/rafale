@@ -1,0 +1,536 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
+using System.Threading.Tasks;
+using System.Windows.Threading;
+
+namespace Rafale;
+
+/// Modèle de l'app : file d'aria2, historique, réglages. Toutes les méthodes tournent sur le thread UI.
+sealed class Store
+{
+    public static readonly Store Shared = new();
+
+    public List<Job> Jobs { get; private set; } = [];
+    public List<Finished> History { get; private set; } = [];
+    public AppSettings Settings { get; private set; } = new();
+    public long[] SpeedSamples { get; private set; } = new long[60];
+    public string? Fatal { get; private set; }
+    public event Action? Changed;
+
+    readonly Aria2 aria = new();
+    bool ready;
+    readonly List<AddRequest> pending = [];
+    readonly Dictionary<string, List<string>> headersByGid = [];
+    readonly Dictionary<string, (Process proc, Job job)> hls = [];
+    DispatcherTimer? timer;
+
+    public static readonly string Support = Init();
+    static string Init()
+    {
+        // RAFALE_SUPPORT_DIR : dossier de données séparé (tests, captures de démo) sans toucher aux vraies données
+        var d = Environment.GetEnvironmentVariable("RAFALE_SUPPORT_DIR") is { Length: > 0 } custom ? custom
+            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Rafale");
+        Directory.CreateDirectory(d);
+        return d;
+    }
+    /// Dossier tampon des téléchargements envoyés directement vers un stockage.
+    public static readonly string BufferRoot = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Rafale", "Tampon");
+    static string SettingsPath => Path.Combine(Support, "settings.json");
+    static string DirectPath => Path.Combine(Support, "direct.json");
+    /// gid aria2 → stockage de destination (survit au redémarrage, comme la session aria2).
+    Dictionary<string, Guid> direct = [];
+    static string HistoryPath => Path.Combine(Support, "history.json");
+    static readonly JsonSerializerOptions json = new() { PropertyNameCaseInsensitive = true, WriteIndented = true };
+
+    // MARK: cycle de vie
+
+    public async void Start()
+    {
+        try { Settings = JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(SettingsPath), json) ?? new(); } catch { }
+        try { History = JsonSerializer.Deserialize<List<Finished>>(File.ReadAllText(HistoryPath), json) ?? []; } catch { }
+        try { direct = JsonSerializer.Deserialize<Dictionary<string, Guid>>(File.ReadAllText(DirectPath), json) ?? []; } catch { }
+        try
+        {
+            Directory.CreateDirectory(Settings.DefaultDir);
+            aria.Launch(Settings.DefaultDir, Path.Combine(Support, "session.txt"), Settings);
+        }
+        catch (Exception e) { Fatal = e.Message; Changed?.Invoke(); return; }
+        if (!await aria.WaitReady()) { Fatal = L10n.T("aria2 ne répond pas"); Changed?.Invoke(); return; }
+        ready = true;
+        var p = pending.ToList(); pending.Clear();
+        foreach (var r in p) await Add(r);
+        timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+        timer.Tick += async (_, _) =>
+        {
+            await Poll();
+            SpeedSamples = SpeedSamples.Skip(1).Append(TotalSpeed).ToArray();
+            Changed?.Invoke();
+        };
+        timer.Start();
+        await Poll();
+    }
+
+    public void Stop()
+    {
+        timer?.Stop();
+        foreach (var (p, _) in hls.Values) try { p.Kill(); } catch { }
+        aria.Shutdown();
+    }
+
+    // MARK: entrées externes (rafale://, magnet:, .torrent)
+
+    public void Handle(string arg)
+    {
+        if (arg.StartsWith("magnet:", StringComparison.OrdinalIgnoreCase))
+        {
+            ConfirmWindow.Show(new AddRequest { Url = arg, Filename = MagnetName(arg), Kind = "torrent", Ask = true });
+            return;
+        }
+        if (arg.EndsWith(".torrent", StringComparison.OrdinalIgnoreCase) && File.Exists(arg))
+        {
+            _ = AddTorrentFile(arg);
+            return;
+        }
+        var req = DecodeRafaleUrl(arg);
+        if (req == null) return;
+        if (req.Ask == true) ConfirmWindow.Show(req); else _ = Add(req);
+    }
+
+    /// rafale://add?d=<base64url(JSON)>
+    public static AddRequest? DecodeRafaleUrl(string url)
+    {
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var u) || u.Scheme != "rafale" || u.Host != "add") return null;
+        var d = u.Query.TrimStart('?').Split('&').Select(kv => kv.Split('=', 2))
+            .FirstOrDefault(kv => kv[0] == "d" && kv.Length == 2)?[1];
+        if (d == null) return null;
+        var b64 = Uri.UnescapeDataString(d).Replace('-', '+').Replace('_', '/');
+        while (b64.Length % 4 != 0) b64 += "=";
+        try { return JsonSerializer.Deserialize<AddRequest>(Convert.FromBase64String(b64), json); }
+        catch { return null; }
+    }
+
+    public static string EncodeRafaleUrl(byte[] jsonBytes) =>
+        "rafale://add?d=" + Convert.ToBase64String(jsonBytes).Replace('+', '-').Replace('/', '_').TrimEnd('=');
+
+    // MARK: actions
+
+    public static bool IsSupported(string url) =>
+        url.StartsWith("http://") || url.StartsWith("https://") || url.StartsWith("magnet:");
+
+    public async Task Add(AddRequest r)
+    {
+        if (!ready) { pending.Add(r); return; }
+        var url = r.Url.Trim();
+        if (!IsSupported(url)) return;
+        // idempotence : même URL déjà en cours → on ignore
+        if (Jobs.Any(j => j.Url == url && j.Status is "active" or "waiting" or "paused")) return;
+
+        if (r.Kind == "hls" || url.Contains(".m3u8", StringComparison.OrdinalIgnoreCase)) { StartHLS(r, url); return; }
+
+        var headers = new List<string>();
+        if (!string.IsNullOrEmpty(r.Cookies)) headers.Add($"Cookie: {r.Cookies}");
+        if (!string.IsNullOrEmpty(r.Referrer)) headers.Add($"Referer: {r.Referrer}");
+        if (!string.IsNullOrEmpty(r.UserAgent)) headers.Add($"User-Agent: {r.UserAgent}");
+        var n = Math.Clamp(r.Connections ?? Settings.Connections, 1, 16);
+        // « télécharger directement dans le stockage » : aria2 écrit dans un dossier tampon, l'envoi suit
+        var target = Guid.TryParse(r.Storage, out var sid) ? Cloud.Shared.Storage(sid) : null;
+        var opts = new Dictionary<string, object>
+        {
+            ["dir"] = target != null ? Path.Combine(BufferRoot, Guid.NewGuid().ToString("N")[..8]) : r.Dir ?? Settings.DefaultDir,
+            ["split"] = $"{n}",
+            ["max-connection-per-server"] = $"{n}",
+        };
+        if (headers.Count > 0) opts["header"] = headers;
+        if (!string.IsNullOrEmpty(r.Filename) && !url.StartsWith("magnet:")) opts["out"] = SafeName(r.Filename);
+        if (r.Paused == true) opts["pause"] = "true";
+        if (r.Sha256?.Trim() is { Length: > 0 } h) opts["checksum"] = $"sha-256={h.ToLowerInvariant()}";
+        try
+        {
+            if ((await aria.Call("aria2.addUri", new[] { url }, opts))?.GetValue<string>() is string gid)
+            {
+                headersByGid[gid] = headers;
+                if (target != null) { direct[gid] = target.Id; SaveDirect(); }
+            }
+        }
+        catch (Exception e) { Notify(L10n.T("Ajout impossible"), e.Message); }
+        await Poll();
+    }
+
+    /// Les noms venant du navigateur peuvent contenir des caractères interdits sous Windows.
+    static string SafeName(string n) =>
+        string.Concat(Path.GetFileName(n.Replace('/', '\\')).Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '_' : c));
+
+    public async Task AddTorrentFile(string file)
+    {
+        if (!ready) { await Task.Delay(500); if (!ready) return; }
+        try
+        {
+            var data = Convert.ToBase64String(await File.ReadAllBytesAsync(file));
+            await aria.Call("aria2.addTorrent", data, Array.Empty<string>(), new Dictionary<string, string> { ["dir"] = Settings.DefaultDir });
+        }
+        catch (Exception e) { Notify(L10n.T("Torrent illisible"), e.Message); }
+        await Poll();
+    }
+
+    public static string? MagnetName(string m)
+    {
+        var q = m.IndexOf('?');
+        if (q < 0) return null;
+        foreach (var kv in m[(q + 1)..].Split('&'))
+            if (kv.StartsWith("dn=")) return Uri.UnescapeDataString(kv[3..].Replace('+', ' '));
+        return null;
+    }
+
+    public async Task Pause(Job j)
+    {
+        if (j.IsHLS) return;
+        try { await aria.Call("aria2.pause", j.Id); } catch { }
+        await Poll();
+    }
+
+    public async Task Resume(Job j)
+    {
+        try { await aria.Call("aria2.unpause", j.Id); } catch { }
+        await Poll();
+    }
+
+    public async Task Retry(Job j)
+    {
+        // aria2 ne relance pas un téléchargement en erreur : on le recrée, le fichier .aria2 permet la reprise
+        var headers = headersByGid.GetValueOrDefault(j.Id) ?? [];
+        try { await aria.Call("aria2.removeDownloadResult", j.Id); } catch { }
+        var opts = new Dictionary<string, object> { ["dir"] = j.Dir, ["out"] = j.Name };
+        if (headers.Count > 0) opts["header"] = headers;
+        try
+        {
+            if ((await aria.Call("aria2.addUri", new[] { j.Url }, opts))?.GetValue<string>() is string gid)
+            {
+                headersByGid[gid] = headers;
+                if (direct.Remove(j.Id, out var sid)) { direct[gid] = sid; SaveDirect(); }
+            }
+        }
+        catch { }
+        await Poll();
+    }
+
+    public async Task Remove(Job j, bool deleteFile)
+    {
+        if (j.IsHLS)
+        {
+            if (hls.Remove(j.Id, out var h)) try { h.proc.Kill(); } catch { }
+            Jobs = Jobs.Where(x => x.Id != j.Id).ToList();
+            if (deleteFile) { await Task.Delay(300); try { File.Delete(j.Path); } catch { } }
+            Changed?.Invoke();
+            return;
+        }
+        if (j.Status is "active" or "waiting" or "paused")
+        {
+            try { await aria.Call("aria2.forceRemove", j.Id); } catch { }
+            await Task.Delay(300);
+        }
+        try { await aria.Call("aria2.removeDownloadResult", j.Id); } catch { }
+        if (direct.Remove(j.Id)) SaveDirect();
+        if (deleteFile && j.Path != "")
+        {
+            try { if (Directory.Exists(j.Path)) Directory.Delete(j.Path, true); else File.Delete(j.Path); } catch { }
+            try { File.Delete(j.Path + ".aria2"); } catch { }
+        }
+        await Poll();
+    }
+
+    public async Task PauseAll() { try { await aria.Call("aria2.pauseAll"); } catch { } await Poll(); }
+    public async Task ResumeAll() { try { await aria.Call("aria2.unpauseAll"); } catch { } await Poll(); }
+
+    public void ClearHistory() { History = []; SaveHistory(); }
+    public void Forget(Finished f) { History.RemoveAll(x => x.Id == f.Id); SaveHistory(); }
+
+    public async void ComputeSHA(Finished f)
+    {
+        var h = await Task.Run(() =>
+        {
+            try { using var s = File.OpenRead(f.Path); return Convert.ToHexStringLower(SHA256.HashData(s)); }
+            catch { return null; }
+        });
+        if (h == null) return;
+        f.Sha256 = h;
+        SaveHistory();
+    }
+
+    // MARK: suivi
+
+    static readonly string[] keys = ["gid", "status", "totalLength", "completedLength", "downloadSpeed",
+        "connections", "errorMessage", "dir", "files", "bittorrent", "numSeeders",
+        "uploadSpeed", "infoHash", "followedBy"];
+
+    readonly HashSet<string> notifiedErrors = [];
+    readonly HashSet<string> finishedGids = [];
+    bool polling;
+
+    public async Task Poll()
+    {
+        if (!ready || polling) return;
+        polling = true;
+        try
+        {
+            var all = new List<JsonNode>();
+            foreach (var (m, p) in new (string, object[])[] {
+                ("aria2.tellActive", [keys]), ("aria2.tellWaiting", [0, 1000, keys]), ("aria2.tellStopped", [0, 1000, keys]) })
+                if (await aria.Call(m, p) is JsonArray a) all.AddRange(a.Where(x => x != null)!);
+            var list = new List<Job>();
+            foreach (var d in all)
+            {
+                var j = ToJob(d);
+                if (j.Status == "complete")
+                {
+                    if (j.IsMetadata) { try { await aria.Call("aria2.removeDownloadResult", j.Id); } catch { } }
+                    else await Finish(j);
+                    continue;
+                }
+                if (j.Status == "removed")
+                {
+                    try { await aria.Call("aria2.removeDownloadResult", j.Id); } catch { }
+                    continue;
+                }
+                if (j.Status == "error" && notifiedErrors.Add(j.Id))
+                    Notify(L10n.T("Échec : %@", j.Name), j.Error ?? L10n.T("erreur"));
+                list.Add(j);
+            }
+            list.AddRange(hls.Keys.ToList().Select(RefreshHLS));
+            Jobs = list;
+        }
+        catch { }
+        finally { polling = false; }
+        Changed?.Invoke();
+    }
+
+    static Job ToJob(JsonNode d)
+    {
+        var file = (d["files"] as JsonArray)?.FirstOrDefault();
+        var path = ((string?)file?["path"] ?? "").Replace('/', '\\');
+        var uri = (string?)(file?["uris"] as JsonArray)?.FirstOrDefault()?["uri"] ?? "";
+        string name = path == "" ? (Uri.TryCreate(uri, UriKind.Absolute, out var u) ? Path.GetFileName(Uri.UnescapeDataString(u.AbsolutePath)) : uri)
+                                 : Path.GetFileName(path);
+        long I(string k) => long.TryParse((string?)d[k], out var v) ? v : 0;
+        var bt = d["bittorrent"] as JsonObject;
+        var dir = ((string?)d["dir"] ?? "").Replace('/', '\\');
+        var fullPath = path;
+        var link = uri;
+        if (bt != null)
+        {
+            link = $"magnet:?xt=urn:btih:{(string?)d["infoHash"]}";
+            if ((string?)bt["info"]?["name"] is string n)
+            {
+                name = n;
+                fullPath = Path.Combine(dir, n);   // dossier ou fichier du torrent
+            }
+            else name = L10n.T("Récupération des infos du torrent…");
+        }
+        return new Job
+        {
+            Id = (string?)d["gid"] ?? "", Name = name, Url = link, Dir = dir, Path = fullPath,
+            Total = I("totalLength"), Done = I("completedLength"), Speed = I("downloadSpeed"),
+            Connections = (int)I("connections"), Status = (string?)d["status"] ?? "",
+            Error = HumanError((string?)d["errorMessage"]),
+            IsTorrent = bt != null, Seeders = (int)I("numSeeders"), Upload = I("uploadSpeed"),
+            IsMetadata = (bt != null && path.StartsWith("[METADATA]")) || (d["followedBy"] as JsonArray)?.Count > 0,
+        };
+    }
+
+    /// Traduit les erreurs HTTP courantes d'aria2 en langage clair (localisé).
+    public static string? HumanError(string? m)
+    {
+        if (string.IsNullOrEmpty(m)) return null;
+        var r = Regex.Match(m, @"status=(\d{3})");
+        if (r.Success)
+        {
+            var code = r.Groups[1].Value;
+            return code switch
+            {
+                "403" => L10n.T("Accès refusé (403) : lien expiré ou connexion au site requise"),
+                "404" => L10n.T("Fichier introuvable sur le serveur (404)"),
+                "429" => L10n.T("Le serveur refuse autant de connexions (429) : réessaie avec moins de connexions"),
+                "500" or "502" or "503" or "504" => L10n.T("Le serveur a un problème (%@), réessaie plus tard", code),
+                _ => L10n.T("Le serveur a répondu %@", code),
+            };
+        }
+        // aria2 ne donne pas « status=404 » pour un 404 mais « Resource not found »
+        if (m.Contains("Resource not found", StringComparison.OrdinalIgnoreCase)) return L10n.T("Fichier introuvable sur le serveur (404)");
+        if (m.Contains("timeout", StringComparison.OrdinalIgnoreCase)) return L10n.T("Le serveur ne répond pas (délai dépassé)");
+        if (m.Contains("No space", StringComparison.OrdinalIgnoreCase) || m.Contains("not enough space", StringComparison.OrdinalIgnoreCase))
+            return L10n.T("Plus de place sur le disque");
+        return m;
+    }
+
+    async Task Finish(Job j)
+    {
+        // Poll() peut être rappelé pendant un await : ne traiter chaque fin qu'une fois
+        if (!finishedGids.Add(j.Id)) return;
+        try { await aria.Call("aria2.removeDownloadResult", j.Id); } catch { }
+        headersByGid.Remove(j.Id);
+        if (direct.Remove(j.Id, out var sid)) SaveDirect();
+        if (Cloud.Shared.Storage(sid) is { } target)
+        {
+            // téléchargé dans le tampon : envoi puis suppression locale (le fichier reste si l'envoi échoue, pour réessayer)
+            History.Insert(0, new Finished { Name = Path.GetFileName(j.Path), Url = j.Url, Path = j.Path, Size = j.Total, Remote = target.DisplayName });
+            SaveHistory();
+            Cloud.Shared.Upload(j.Path, Path.GetFileName(j.Path), target, deleteLocal: true);
+            return;
+        }
+        var path = Organize(j.Path);
+        var f = new Finished { Name = Path.GetFileName(path), Url = j.Url, Path = path, Size = j.Total };
+        History.Insert(0, f);
+        SaveHistory();
+        Notify(L10n.T("Téléchargement terminé"), Path.GetFileName(path));
+        Cloud.Shared.DownloadFinished(f);
+    }
+
+    // MARK: HLS via ffmpeg (facultatif sous Windows)
+
+    public static string? Ffmpeg
+    {
+        get
+        {
+            var local = Path.Combine(AppContext.BaseDirectory, "ffmpeg.exe");
+            if (File.Exists(local)) return local;
+            foreach (var d in (Environment.GetEnvironmentVariable("PATH") ?? "").Split(';'))
+                try { var p = Path.Combine(d.Trim(), "ffmpeg.exe"); if (File.Exists(p)) return p; } catch { }
+            return null;
+        }
+    }
+
+    void StartHLS(AddRequest r, string url)
+    {
+        if (Ffmpeg is not string ffmpeg) { Notify(L10n.T("ffmpeg introuvable"), L10n.T("Place ffmpeg.exe à côté de Rafale.exe ou dans le PATH.")); return; }
+        var dir = r.Dir ?? Settings.DefaultDir;
+        var b = string.IsNullOrEmpty(r.Filename) ? $"video-{DateTimeOffset.Now.ToUnixTimeSeconds()}" : Path.GetFileNameWithoutExtension(SafeName(r.Filename));
+        var outPath = UniquePath(Path.Combine(dir, b + ".mp4"));
+        var headers = "";
+        if (!string.IsNullOrEmpty(r.Cookies)) headers += $"Cookie: {r.Cookies}\r\n";
+        if (!string.IsNullOrEmpty(r.Referrer)) headers += $"Referer: {r.Referrer}\r\n";
+        var psi = new ProcessStartInfo(ffmpeg) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardError = true };
+        foreach (var a in new[] { "-nostdin", "-loglevel", "error", "-y" }) psi.ArgumentList.Add(a);
+        if (!string.IsNullOrEmpty(r.UserAgent)) { psi.ArgumentList.Add("-user_agent"); psi.ArgumentList.Add(r.UserAgent); }
+        if (headers != "") { psi.ArgumentList.Add("-headers"); psi.ArgumentList.Add(headers); }
+        foreach (var a in new[] { "-i", url, "-c", "copy", "-bsf:a", "aac_adtstoasc", outPath }) psi.ArgumentList.Add(a);
+        var id = "hls-" + Guid.NewGuid();
+        var job = new Job { Id = id, Name = Path.GetFileName(outPath), Url = url, Dir = dir, Path = outPath, Status = "active", IsHLS = true };
+        try
+        {
+            var p = Process.Start(psi)!;
+            hls[id] = (p, job);
+            var err = p.StandardError.ReadToEndAsync();
+            p.EnableRaisingEvents = true;
+            p.Exited += async (_, _) =>
+            {
+                var msg = await err;
+                System.Windows.Application.Current.Dispatcher.Invoke(() => HlsEnded(id, p.ExitCode, msg));
+            };
+        }
+        catch (Exception e) { Notify("ffmpeg", e.Message); }
+        _ = Poll();
+    }
+
+    Job RefreshHLS(string id)
+    {
+        var j = hls[id].job;
+        long size = 0;
+        try { size = new FileInfo(j.Path).Length; } catch { }
+        j = j with { Speed = Math.Max(0, size - j.Done), Done = size };
+        hls[id] = (hls[id].proc, j);
+        return j;
+    }
+
+    void HlsEnded(string id, int code, string err)
+    {
+        if (!hls.Remove(id, out var h)) return;   // absent = annulé par l'utilisateur
+        var j = h.job;
+        if (code == 0)
+        {
+            var path = Organize(j.Path);
+            var f = new Finished { Name = Path.GetFileName(path), Url = j.Url, Path = path, Size = j.Done };
+            History.Insert(0, f);
+            SaveHistory();
+            Notify(L10n.T("Vidéo terminée"), Path.GetFileName(path));
+            Cloud.Shared.DownloadFinished(f);
+        }
+        else Notify(L10n.T("Échec vidéo : %@", j.Name), err.Length > 200 ? err[^200..] : err);
+        Jobs = Jobs.Where(x => x.Id != id).ToList();
+        Changed?.Invoke();
+    }
+
+    // MARK: rangement
+
+    /// Déplace un fichier terminé dans son sous-dossier par type ; renvoie le chemin final.
+    public string Organize(string path)
+    {
+        if (!Settings.Organize || path == "") return path;
+        var cat = Categories.Of(path);
+        if (cat == Category.Other) return path;
+        var dir = Path.Combine(Path.GetDirectoryName(path)!, cat.Title());
+        try
+        {
+            Directory.CreateDirectory(dir);
+            var dest = UniquePath(Path.Combine(dir, Path.GetFileName(path)));
+            if (Directory.Exists(path)) Directory.Move(path, dest); else File.Move(path, dest);
+            return dest;
+        }
+        catch { return path; }
+    }
+
+    static string UniquePath(string p)
+    {
+        if (!File.Exists(p) && !Directory.Exists(p)) return p;
+        var b = Path.Combine(Path.GetDirectoryName(p)!, Path.GetFileNameWithoutExtension(p));
+        var ext = Path.GetExtension(p);
+        for (int i = 1; ; i++)
+        {
+            var c = $"{b} ({i}){ext}";
+            if (!File.Exists(c) && !Directory.Exists(c)) return c;
+        }
+    }
+
+    // MARK: persistance / réglages / notifs
+
+    void SaveDirect() { try { File.WriteAllText(DirectPath, JsonSerializer.Serialize(direct)); } catch { } }
+
+    public void SaveHistory()
+    {
+        if (History.Count > 500) History = History.Take(500).ToList();
+        try { File.WriteAllText(HistoryPath, JsonSerializer.Serialize(History, json)); } catch { }
+        Changed?.Invoke();
+    }
+
+    public async void UpdateSettings(Action<AppSettings> change)
+    {
+        var s = Settings.Clone();
+        change(s);
+        Settings = s;
+        try { File.WriteAllText(SettingsPath, JsonSerializer.Serialize(Settings, json)); } catch { }
+        Changed?.Invoke();
+        if (!ready) return;
+        try
+        {
+            await aria.Call("aria2.changeGlobalOption", new Dictionary<string, string>
+            {
+                ["max-concurrent-downloads"] = $"{s.MaxConcurrent}",
+                ["max-overall-download-limit"] = s.LimitArg,
+                ["dir"] = s.DefaultDir,
+            });
+        }
+        catch { }
+    }
+
+    public void Notify(string title, string body) => Program.Notify(title, body);
+
+    public long TotalSpeed => Jobs.Sum(j => j.Speed);
+    public int ActiveCount => Jobs.Count(j => j.Status == "active");
+    public int WaitingCount => Jobs.Count(j => j.Status == "waiting");
+}

@@ -1,0 +1,37 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <RootNamespace>Rafale</RootNamespace>
+    <AssemblyName>Rafale</AssemblyName>
+    <ApplicationIcon>Rafale.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <StartupObject>Rafale.Program</StartupObject>
+    <Version>1.0.0</Version>
+    <Product>Rafale</Product>
+    <Company>LiamJ74</Company>
+    <SatelliteResourceLanguages>fr;en;es;pt</SatelliteResourceLanguages>
+    <InvariantGlobalization>false</InvariantGlobalization>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <NoWarn>WFO0003</NoWarn>
+    <DebugType>none</DebugType>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="SSH.NET" Version="2025.1.0" />
+    <PackageReference Include="FluentFTP" Version="54.2.1" />
+  </ItemGroup>
+  <ItemGroup>
+    <Resource Include="Rafale.ico" />
+    <EmbeddedResource Include="..\Resources\**\*.strings*" LogicalName="%(RecursiveDir)%(Filename)%(Extension)" />
+    <None Include="..\vendor\aria2\aria2c.exe" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" Link="aria2c.exe" />
+    <None Include="..\vendor\aria2\COPYING" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" Link="aria2-COPYING.txt" />
+    <None Include="..\tools\install.ps1" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" Link="install.ps1" />
+    <None Include="..\..\extension\**\*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" Link="extension\%(RecursiveDir)%(Filename)%(Extension)" />
+  </ItemGroup>
+</Project>

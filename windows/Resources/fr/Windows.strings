@@ -1,0 +1,54 @@
+/* Textes propres à la version Windows (prioritaires sur Localizable.strings). */
+"Afficher dans le Finder" = "Afficher dans l'Explorateur";
+"aria2c introuvable (brew install aria2)" = "aria2c.exe introuvable à côté de Rafale.exe : réinstalle Rafale";
+"Ouvre brave://extensions (ou chrome://extensions)" = "Ouvre brave://extensions (ou chrome://extensions, edge://extensions)";
+"Place ffmpeg.exe à côté de Rafale.exe ou dans le PATH." = "Place ffmpeg.exe à côté de Rafale.exe ou dans le PATH.";
+"Un lien par ligne : http, https ou magnet." = "Un lien par ligne : http, https ou magnet.";
+"Ouvrir Rafale" = "Ouvrir Rafale";
+"Quitter" = "Quitter";
+"Rafale continue en arrière-plan" = "Rafale continue en arrière-plan";
+"Les téléchargements continuent. Pour quitter, clic droit sur l'icône Rafale près de l'horloge." = "Les téléchargements continuent. Pour quitter, clic droit sur l'icône Rafale près de l'horloge.";
+
+/* Stockages (Windows) */
+"Ajoute un stockage S3 ou WebDAV dans les réglages, puis envoie un fichier terminé avec un clic droit." = "Ajoute un stockage (S3, WebDAV, FTP, SFTP ou SCP) dans les réglages, puis envoie un fichier terminé avec un clic droit.";
+"Envoie tes téléchargements vers un bucket S3 (AWS, Cloudflare R2, Backblaze B2, MinIO…) ou un serveur WebDAV." = "Envoie tes téléchargements vers un bucket S3 (AWS, Cloudflare R2, Backblaze B2, MinIO…), un serveur WebDAV, FTP/FTPS, SFTP ou SCP.";
+"Empreinte de %@ changée (%@ au lieu de %@) : connexion refusée." = "Empreinte de %@ changée (%@ au lieu de %@) : connexion refusée.";
+"Le serveur a refusé le fichier" = "Le serveur a refusé le fichier";
+"Identifiants refusés" = "Identifiants refusés";
+"Stockage FTP / FTPS" = "Stockage FTP / FTPS";
+"Stockage SFTP" = "Stockage SFTP";
+"Stockage SCP (SSH)" = "Stockage SCP (SSH)";
+"Hôte" = "Hôte";
+"Port" = "Port";
+"Chiffrement" = "Chiffrement";
+"FTPS explicite (recommandé)" = "FTPS explicite (recommandé)";
+"FTPS implicite" = "FTPS implicite";
+"Aucun (FTP en clair)" = "Aucun (FTP en clair)";
+"Clé privée (facultatif)" = "Clé privée (facultatif)";
+"Avec une clé, le mot de passe sert de phrase secrète." = "Avec une clé, le mot de passe sert de phrase secrète.";
+"L'empreinte du serveur est mémorisée à la première connexion ; si elle change, Rafale refuse de se connecter." = "L'empreinte du serveur est mémorisée à la première connexion ; si elle change, Rafale refuse de se connecter.";
+"Le secret est chiffré par Windows (DPAPI) pour ton compte uniquement." = "Le secret est chiffré par Windows (DPAPI) pour ton compte uniquement.";
+"Tu peux aussi choisir ce stockage comme destination dans la fenêtre d'ajout : le fichier y est envoyé puis supprimé du PC." = "Tu peux aussi choisir ce stockage comme destination dans la fenêtre d'ajout : le fichier y est envoyé puis supprimé du PC.";
+"Test en cours…" = "Test en cours…";
+"Ajouter FTP" = "Ajouter FTP";
+"Ajouter SFTP" = "Ajouter SFTP";
+"Ajouter SCP" = "Ajouter SCP";
+"Destination" = "Destination";
+"Ce PC (dossier ci-dessous)" = "Ce PC (dossier ci-dessous)";
+
+/* Recherche */
+"Rechercher (Ctrl+F)" = "Rechercher (Ctrl+F)";
+"Rechercher" = "Rechercher";
+"Effacer" = "Effacer";
+"Aucun résultat" = "Aucun résultat";
+
+/* Confirmation de suppression */
+"Supprimer aussi le fichier ?" = "Supprimer aussi le fichier ?";
+"Le fichier part dans la Corbeille." = "Le fichier part dans la Corbeille.";
+"Le fichier partiel et son fichier .aria2 seront effacés." = "Le fichier partiel et son fichier .aria2 seront effacés.";
+"Ne plus demander" = "Ne plus demander";
+"Supprimer le fichier" = "Supprimer le fichier";
+"Quand on retire un téléchargement" = "Quand on retire un téléchargement";
+"Propose de garder le fichier ou de le supprimer (Corbeille pour un fichier terminé)." = "Propose de garder le fichier ou de le supprimer (Corbeille pour un fichier terminé).";
+"Demander" = "Demander";
+"Garder le fichier" = "Garder le fichier";

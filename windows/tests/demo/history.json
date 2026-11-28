@@ -1,0 +1,326 @@
+[
+ {
+  "Id": "fac0827f-018c-445b-973b-ea3c7942d70d",
+  "Name": "debian-13-netinst.iso",
+  "Url": "https://example.com/files/debian-13-netinst.iso",
+  "Path": "C:\\Users\\Demo\\Downloads\\debian-13-netinst.iso",
+  "Size": 620115490,
+  "Date": "2026-11-27T02:00:00+01:00",
+  "Sha256": null
+ },
+ {
+  "Id": "5d7024cc-8e7d-4f62-bb65-50d354640196",
+  "Name": "debian-13-netinst.iso",
+  "Url": "https://example.com/files/debian-13-netinst.iso",
+  "Path": "C:\\Users\\Demo\\Downloads\\debian-13-netinst.iso",
+  "Size": 723951598,
+  "Date": "2026-11-27T01:00:00+01:00",
+  "Sha256": null
+ },
+ {
+  "Id": "53944633-7009-48cf-bf90-aa2a80fe6c2d",
+  "Name": "vscode-setup-arm64.exe",
+  "Url": "https://example.com/files/vscode-setup-arm64.exe",
+  "Path": "C:\\Users\\Demo\\Downloads\\vscode-setup-arm64.exe",
+  "Size": 91415301,
+  "Date": "2026-11-27T00:00:00+01:00",
+  "Sha256": null
+ },
+ {
+  "Id": "4778907c-2d5a-4312-88ea-a23bfa2c0f14",
+  "Name": "gimp-3.0-setup.exe",
+  "Url": "https://example.com/files/gimp-3.0-setup.exe",
+  "Path": "C:\\Users\\Demo\\Downloads\\gimp-3.0-setup.exe",
+  "Size": 349588394,
+  "Date": "2026-11-26T10:00:00+01:00",
+  "Sha256": null
+ },
+ {
+  "Id": "d2c0632a-6a6c-4884-bdb1-53061facd043",
+  "Name": "fonts-pack.zip",
+  "Url": "https://example.com/files/fonts-pack.zip",
+  "Path": "C:\\Users\\Demo\\Downloads\\fonts-pack.zip",
+  "Size": 65316196,
+  "Date": "2026-11-26T06:00:00+01:00",
+  "Sha256": null
+ },
+ {
+  "Id": "72e3f74c-6acd-41d8-8c14-8c80aa13ea44",
+  "Name": "dataset-cities.csv",
+  "Url": "https://example.com/files/dataset-cities.csv",
+  "Path": "C:\\Users\\Demo\\Downloads\\dataset-cities.csv",
+  "Size": 45311225,
+  "Date": "2026-11-26T01:00:00+01:00",
+  "Sha256": null
+ },
+ {
+  "Id": "ef777e94-336c-4016-8396-de1968ebc2be",
+  "Name": "debian-13-netinst.iso",
+  "Url": "https://example.com/files/debian-13-netinst.iso",
+  "Path": "C:\\Users\\Demo\\Downloads\\debian-13-netinst.iso",
+  "Size": 736575256,
+  "Date": "2026-11-25T07:00:00+01:00",
+  "Sha256": null
+ },
+ {
+  "Id": "828f07f0-8fe4-459d-8969-1d7036690197",
+  "Name": "blender-4.3-windows-arm64.zip",
+  "Url": "https://example.com/files/blender-4.3-windows-arm64.zip",
+  "Path": "C:\\Users\\Demo\\Downloads\\blender-4.3-windows-arm64.zip",
+  "Size": 328864703,
+  "Date": "2026-11-25T02:00:00+01:00",
+  "Sha256": null
+ },
+ {
+  "Id": "878efe01-708a-45a8-bc16-94661ee21083",
+  "Name": "photos-backup.7z",
+  "Url": "https://example.com/files/photos-backup.7z",
+  "Path": "C:\\Users\\Demo\\Downloads\\photos-backup.7z",
+  "Size": 1272448547,
+  "Date": "2026-11-24T04:00:00+01:00",
+  "Sha256": null
+ },
+ {
+  "Id": "272f858a-e0be-4205-8f7b-ee32a4efa695",
+  "Name": "gimp-3.0-setup.exe",
+  "Url": "https://example.com/files/gimp-3.0-setup.exe",
+  "Path": "C:\\Users\\Demo\\Downloads\\gimp-3.0-setup.exe",
+  "Size": 330444820,
+  "Date": "2026-11-23T09:00:00+01:00",
+  "Sha256": null
+ },
+ {
+  "Id": "09447ad0-4fb1-4b0f-b89d-d83cd1e74e5b",
+  "Name": "photos-backup.7z",
+  "Url": "https://example.com/files/photos-backup.7z",
+  "Path": "C:\\Users\\Demo\\Downloads\\photos-backup.7z",
+  "Size": 1016205981,
+  "Date": "2026-11-23T01:00:00+01:00",
+  "Sha256": null
+ },
+ {
+  "Id": "a6afdc6b-d282-41be-a7a9-469b7caa0251",
+  "Name": "gimp-3.0-setup.exe",
+  "Url": "https://example.com/files/gimp-3.0-setup.exe",
+  "Path": "C:\\Users\\Demo\\Downloads\\gimp-3.0-setup.exe",
+  "Size": 268471113,
+  "Date": "2026-11-22T05:00:00+01:00",
+  "Sha256": null
+ },
+ {
+  "Id": "19034dcc-6ea9-4b9e-bd00-4a32ec80eba3",
+  "Name": "ubuntu-24.04-desktop-amd64.iso",
+  "Url": "https://example.com/files/ubuntu-24.04-desktop-amd64.iso",
+  "Path": "C:\\Users\\Demo\\Downloads\\ubuntu-24.04-desktop-amd64.iso",
+  "Size": 5581333900,
+  "Date": "2026-11-21T22:00:00+01:00",
+  "Sha256": null
+ },
+ {
+  "Id": "4e307416-71f8-4e53-beb5-4220ebf1a9bd",
+  "Name": "ubuntu-24.04-desktop-amd64.iso",
+  "Url": "https://example.com/files/ubuntu-24.04-desktop-amd64.iso",
+  "Path": "C:\\Users\\Demo\\Downloads\\ubuntu-24.04-desktop-amd64.iso",
+  "Size": 6238262350,
+  "Date": "2026-11-21T10:00:00+01:00",
+  "Sha256": null
+ },
+ {
+  "Id": "9bb4b39d-2695-487c-a097-ffe39654866c",
+  "Name": "dataset-cities.csv",
+  "Url": "https://example.com/files/dataset-cities.csv",
+  "Path": "C:\\Users\\Demo\\Downloads\\dataset-cities.csv",
+  "Size": 52600893,
+  "Date": "2026-11-21T04:00:00+01:00",
+  "Sha256": null
+ },
+ {
+  "Id": "0133308d-b430-4b43-a5a7-575e685677a7",
+  "Name": "podcast-episode-142.mp3",
+  "Url": "https://example.com/files/podcast-episode-142.mp3",
+  "Path": "C:\\Users\\Demo\\Downloads\\podcast-episode-142.mp3",
+  "Size": 73762374,
+  "Date": "2026-11-19T04:00:00+01:00",
+  "Sha256": null
+ },
+ {
+  "Id": "3fe9bd32-d4db-44f8-b7fd-0abebb86f2b4",
+  "Name": "debian-13-netinst.iso",
+  "Url": "https://example.com/files/debian-13-netinst.iso",
+  "Path": "C:\\Users\\Demo\\Downloads\\debian-13-netinst.iso",
+  "Size": 698632580,
+  "Date": "2026-11-19T02:00:00+01:00",
+  "Sha256": null
+ },
+ {
+  "Id": "7f3a6a9e-5448-42f7-b0e6-d77832ef4da2",
+  "Name": "trailer-1080p.mkv",
+  "Url": "https://example.com/files/trailer-1080p.mkv",
+  "Path": "C:\\Users\\Demo\\Downloads\\trailer-1080p.mkv",
+  "Size": 1149841923,
+  "Date": "2026-11-18T08:00:00+01:00",
+  "Sha256": null
+ },
+ {
+  "Id": "19d46a42-ffe9-41ea-a216-83dede0de90a",
+  "Name": "trailer-1080p.mkv",
+  "Url": "https://example.com/files/trailer-1080p.mkv",
+  "Path": "C:\\Users\\Demo\\Downloads\\trailer-1080p.mkv",
+  "Size": 1013540250,
+  "Date": "2026-11-18T03:00:00+01:00",
+  "Sha256": null
+ },
+ {
+  "Id": "f5906b3e-873e-4b5e-89d2-c415c246a91e",
+  "Name": "photos-backup.7z",
+  "Url": "https://example.com/files/photos-backup.7z",
+  "Path": "C:\\Users\\Demo\\Downloads\\photos-backup.7z",
+  "Size": 1128085626,
+  "Date": "2026-11-17T23:00:00+01:00",
+  "Sha256": null
+ },
+ {
+  "Id": "233e4128-2f7f-4f01-ad03-e445f1c9a42a",
+  "Name": "gimp-3.0-setup.exe",
+  "Url": "https://example.com/files/gimp-3.0-setup.exe",
+  "Path": "C:\\Users\\Demo\\Downloads\\gimp-3.0-setup.exe",
+  "Size": 376403016,
+  "Date": "2026-11-17T10:00:00+01:00",
+  "Sha256": null
+ },
+ {
+  "Id": "34351316-208e-4b2a-af71-4093ab640b97",
+  "Name": "lecture-notes.pdf",
+  "Url": "https://example.com/files/lecture-notes.pdf",
+  "Path": "C:\\Users\\Demo\\Downloads\\lecture-notes.pdf",
+  "Size": 2068552,
+  "Date": "2026-11-17T06:00:00+01:00",
+  "Sha256": null
+ },
+ {
+  "Id": "7364bb96-4e1b-4201-a3b7-c59bfa3fca67",
+  "Name": "blender-4.3-windows-arm64.zip",
+  "Url": "https://example.com/files/blender-4.3-windows-arm64.zip",
+  "Path": "C:\\Users\\Demo\\Downloads\\blender-4.3-windows-arm64.zip",
+  "Size": 281500337,
+  "Date": "2026-11-15T04:00:00+01:00",
+  "Sha256": null
+ },
+ {
+  "Id": "f5aeaf3a-6f61-468f-b031-0be346733e69",
+  "Name": "fonts-pack.zip",
+  "Url": "https://example.com/files/fonts-pack.zip",
+  "Path": "C:\\Users\\Demo\\Downloads\\fonts-pack.zip",
+  "Size": 60150316,
+  "Date": "2026-11-15T02:00:00+01:00",
+  "Sha256": null
+ },
+ {
+  "Id": "4a72782b-f193-4f9b-88c0-09abff482ff9",
+  "Name": "fonts-pack.zip",
+  "Url": "https://example.com/files/fonts-pack.zip",
+  "Path": "C:\\Users\\Demo\\Downloads\\fonts-pack.zip",
+  "Size": 71718973,
+  "Date": "2026-11-14T06:00:00+01:00",
+  "Sha256": null
+ },
+ {
+  "Id": "6011676f-b6a9-4a7b-aa28-1e62ad971c68",
+  "Name": "fonts-pack.zip",
+  "Url": "https://example.com/files/fonts-pack.zip",
+  "Path": "C:\\Users\\Demo\\Downloads\\fonts-pack.zip",
+  "Size": 57192069,
+  "Date": "2026-11-13T09:00:00+01:00",
+  "Sha256": null
+ },
+ {
+  "Id": "af1d5b12-0a71-46b7-a8f1-13e9e690e08d",
+  "Name": "annual-report-2026.pdf",
+  "Url": "https://example.com/files/annual-report-2026.pdf",
+  "Path": "C:\\Users\\Demo\\Downloads\\annual-report-2026.pdf",
+  "Size": 4253290,
+  "Date": "2026-11-13T00:00:00+01:00",
+  "Sha256": null
+ },
+ {
+  "Id": "588d8053-9a68-497a-822f-2699c6641eb7",
+  "Name": "vscode-setup-arm64.exe",
+  "Url": "https://example.com/files/vscode-setup-arm64.exe",
+  "Path": "C:\\Users\\Demo\\Downloads\\vscode-setup-arm64.exe",
+  "Size": 126868888,
+  "Date": "2026-11-11T06:00:00+01:00",
+  "Sha256": null
+ },
+ {
+  "Id": "118d0cf4-098f-49be-a561-bbd9c05768fe",
+  "Name": "blender-4.3-windows-arm64.zip",
+  "Url": "https://example.com/files/blender-4.3-windows-arm64.zip",
+  "Path": "C:\\Users\\Demo\\Downloads\\blender-4.3-windows-arm64.zip",
+  "Size": 280039028,
+  "Date": "2026-11-11T04:00:00+01:00",
+  "Sha256": null
+ },
+ {
+  "Id": "a909ad68-836e-4684-a2f1-bde7a2fc3d1f",
+  "Name": "blender-4.3-windows-arm64.zip",
+  "Url": "https://example.com/files/blender-4.3-windows-arm64.zip",
+  "Path": "C:\\Users\\Demo\\Downloads\\blender-4.3-windows-arm64.zip",
+  "Size": 348194989,
+  "Date": "2026-11-10T06:00:00+01:00",
+  "Sha256": null
+ },
+ {
+  "Id": "cdcd1d90-3a3a-4352-befc-3c6e3ab303be",
+  "Name": "soundtrack.flac",
+  "Url": "https://example.com/files/soundtrack.flac",
+  "Path": "C:\\Users\\Demo\\Downloads\\soundtrack.flac",
+  "Size": 506084094,
+  "Date": "2026-11-09T22:00:00+01:00",
+  "Sha256": null
+ },
+ {
+  "Id": "0c0cfe9b-2e9b-46b5-ad6b-536010af6464",
+  "Name": "lecture-notes.pdf",
+  "Url": "https://example.com/files/lecture-notes.pdf",
+  "Path": "C:\\Users\\Demo\\Downloads\\lecture-notes.pdf",
+  "Size": 2259708,
+  "Date": "2026-11-09T22:00:00+01:00",
+  "Sha256": null
+ },
+ {
+  "Id": "1f900439-0f90-4456-a00a-645b9e9cfc77",
+  "Name": "vacation-4k.mp4",
+  "Url": "https://example.com/files/vacation-4k.mp4",
+  "Path": "C:\\Users\\Demo\\Downloads\\vacation-4k.mp4",
+  "Size": 2514200589,
+  "Date": "2026-11-08T01:00:00+01:00",
+  "Sha256": null
+ },
+ {
+  "Id": "b580a926-46eb-4fe5-9d3a-97cff7f16031",
+  "Name": "podcast-episode-142.mp3",
+  "Url": "https://example.com/files/podcast-episode-142.mp3",
+  "Path": "C:\\Users\\Demo\\Downloads\\podcast-episode-142.mp3",
+  "Size": 77196919,
+  "Date": "2026-11-05T22:00:00+01:00",
+  "Sha256": null
+ },
+ {
+  "Id": "b2caebe5-451e-4329-813b-8c3abb02e612",
+  "Name": "photos-backup.7z",
+  "Url": "https://example.com/files/photos-backup.7z",
+  "Path": "C:\\Users\\Demo\\Downloads\\photos-backup.7z",
+  "Size": 1098210127,
+  "Date": "2026-11-05T03:00:00+01:00",
+  "Sha256": null
+ },
+ {
+  "Id": "dd46dddf-b268-44c0-ac7f-53b7caab59f8",
+  "Name": "blender-4.3-windows-arm64.zip",
+  "Url": "https://example.com/files/blender-4.3-windows-arm64.zip",
+  "Path": "C:\\Users\\Demo\\Downloads\\blender-4.3-windows-arm64.zip",
+  "Size": 284801685,
+  "Date": "2026-11-02T02:00:00+01:00",
+  "Sha256": null
+ }
+]
