@@ -321,4 +321,8 @@
         <item quantity="many">%d envíos</item>
         <item quantity="other">%d envíos</item>
     </plurals>
+    <string name="dest_direct">Envío directo a %1$s · parte %2$d/%3$d</string>
+    <string name="cloud_chunk_ok">Envío por partes: %s</string>
+    <string name="cloud_chunk_none">Envío por partes: no compatible, copia completa</string>
+    <string name="err_space_need">Espacio insuficiente: se necesitan %1$s libres (%2$s disponibles)</string>
 </resources>

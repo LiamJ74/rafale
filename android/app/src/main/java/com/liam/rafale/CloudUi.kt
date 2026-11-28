@@ -285,6 +285,8 @@ fun StorageEditor(initial: Storage, onDismiss: () -> Unit) {
         else -> s.host.isNotBlank() && s.user.isNotBlank()
     }
     val okText = stringResource(R.string.cloud_test_ok)
+    val chunkNone = stringResource(R.string.cloud_chunk_none)
+    val chunkOk = stringResource(R.string.cloud_chunk_ok)
 
     ModalBottomSheet(onDismiss, containerColor = C.sheet, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 28.dp).imePadding(),
@@ -382,7 +384,9 @@ fun StorageEditor(initial: Storage, onDismiss: () -> Unit) {
                         val r = Cloud.test(s, secret)
                         // 1re connexion SSH : l'empreinte vue pendant le test sera mémorisée à l'enregistrement
                         if (r.hostKey != null && r.error == null) s = s.copy(hostKey = r.hostKey)
-                        result = if (r.error == null) true to okText else false to r.error
+                        if (r.error == null && s.kind == Kind.WEBDAV) s = s.copy(chunkMethod = r.chunkMethod)
+                        result = if (r.error == null) true to okText + "\n" + (r.chunkLabel?.let { chunkOk.format(it) } ?: chunkNone)
+                                 else false to r.error
                         testing = false
                     }
                 }

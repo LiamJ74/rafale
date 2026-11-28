@@ -63,6 +63,7 @@ data class Storage(
     val autoCategories: Set<String> = emptySet(),   // Category.name ; vide = toutes
     val deleteLocal: Boolean = false,
     val hostKey: String? = null,        // SSH : clé d'hôte (base64) acceptée à la 1re connexion
+    val chunkMethod: String = "",       // WebDAV : envoi par morceaux détecté au test (WebDavBackend.NEXTCLOUD…), "" = pas encore testé
 ) {
     val displayName: String get() = name.ifBlank {
         when (kind) {
@@ -95,18 +96,44 @@ class CloudException(val reason: Reason, val code: Int = 0, val detail: String? 
 
 /** État de reprise d'un envoi, persisté avec lui. */
 class Resume(
-    var uploadId: String? = null,                    // S3 multipart en cours
+    var uploadId: String? = null,                    // S3 multipart en cours (Nextcloud : dossier d'envoi)
     val etags: MutableList<String> = mutableListOf(), // parties S3 déjà envoyées
     var started: Boolean = false,                    // FTP/SFTP : un essai a déjà écrit côté serveur
+    var offset: Long = 0,                            // envoi par morceaux : octets confirmés côté serveur
+    var method: String? = null,                      // envoi par morceaux WebDAV : méthode figée au départ
 )
+
+/** Téléchargement direct vers un stockage : taille d'un morceau (espace local nécessaire). */
+const val DIRECT_CHUNK = 1L shl 30
+
+/** Morceau commençant à [offset] : numéro (1…) et dernier octet inclus. */
+fun chunkAt(offset: Long, total: Long, size: Long = DIRECT_CHUNK): Pair<Int, Long> =
+    (offset / size).toInt() + 1 to minOf(total, offset + size) - 1
+fun chunkCount(total: Long, size: Long = DIRECT_CHUNK) = ((total + size - 1) / size).toInt()
+
+/**
+ * Ajout d'un morceau de [size] octets prévu à [base], le serveur ayant déjà [have] octets :
+ * nombre d'octets du morceau déjà présents (à sauter). Serveur plus court que [base] = état perdu.
+ */
+fun appendSkip(have: Long, base: Long, size: Long): Long {
+    if (have < base) throw CloudException(Reason.NOT_FOUND, detail = "remote $have < $base")
+    return minOf(have - base, size)
+}
 
 interface Backend {
     /** Envoie [file] vers [key]. [progress] reçoit le total envoyé ; une exception levée dedans interrompt l'envoi. */
     fun upload(file: File, key: String, resume: Resume, progress: (Long) -> Unit)
     fun delete(key: String)
     fun link(key: String): String
-    /** Abandonne un envoi resté à moitié (parties S3 facturées). */
+    /** Abandonne un envoi resté à moitié (parties S3 facturées, fichier partiel d'un envoi par morceaux). */
     fun abort(key: String, resume: Resume) {}
+    /**
+     * Envoi par morceaux : [chunk] contient les octets [offset, offset + taille) du fichier final [key] de [total] octets,
+     * morceau n° [part] (1…). Morceaux dans l'ordre ; un morceau peut être renvoyé (reprise) ; le dernier finalise.
+     * NOT_FOUND = état distant perdu (tout reprendre). [progress] : octets du morceau envoyés.
+     */
+    fun putChunk(chunk: File, key: String, part: Int, offset: Long, total: Long, resume: Resume, progress: (Long) -> Unit): Unit =
+        throw UnsupportedOperationException()
 }
 
 fun backend(s: Storage, secret: String, onHostKey: (String) -> Unit = {}): Backend = when (s.kind) {
@@ -245,10 +272,12 @@ internal object Http {
     }
 
     /**
-     * Méthode que HttpURLConnection refuse (MKCOL) : requête minimale sans corps sur une socket, renvoie le code.
-     * ponytail: pas de proxy ni de redirection, suffisant pour créer un dossier.
+     * Méthodes que HttpURLConnection refuse (MKCOL, PROPFIND, MOVE, PATCH) : requête HTTP/1.1 brute sur une socket,
+     * corps éventuel ([body] ou [file] depuis [offset] sur [length] octets), réponse lue jusqu'à la fermeture.
+     * ponytail: pas de proxy ni de redirection.
      */
-    fun rawStatus(method: String, url: String, headers: Map<String, String>): Int {
+    fun raw(method: String, url: String, headers: Map<String, String>, body: ByteArray? = null,
+            file: File? = null, offset: Long = 0, length: Long = 0, progress: ((Long) -> Unit)? = null): Resp {
         val u = URI(url)
         val https = u.scheme == "https"
         val port = if (u.port != -1) u.port else if (https) 443 else 80
@@ -257,18 +286,59 @@ internal object Http {
             startHandshake()
         } else Socket(u.host, port)
         sock.use { s ->
-            s.soTimeout = 30_000
+            s.soTimeout = 120_000
             val host = if (u.port == -1) u.host else "${u.host}:${u.port}"
+            val len = if (file != null) length else body?.size?.toLong() ?: 0
+            val path = u.rawPath.ifEmpty { "/" } + (u.rawQuery?.let { "?$it" } ?: "")
             val req = buildString {
-                append("$method ${u.rawPath} HTTP/1.1\r\nHost: $host\r\nContent-Length: 0\r\nConnection: close\r\n")
+                append("$method $path HTTP/1.1\r\nHost: $host\r\nContent-Length: $len\r\nConnection: close\r\n")
                 headers.forEach { (k, v) -> append("$k: $v\r\n") }
                 append("\r\n")
             }
-            s.getOutputStream().apply { write(req.toByteArray()); flush() }
-            val line = s.getInputStream().bufferedReader().readLine() ?: throw EOFException()
-            return line.split(" ").getOrNull(1)?.toIntOrNull() ?: throw CloudException(Reason.BAD_RESPONSE, detail = line)
+            val out = s.getOutputStream().buffered(256 shl 10)
+            out.write(req.toByteArray())
+            if (file != null) RandomAccessFile(file, "r").use { raf ->
+                raf.seek(offset)
+                val buf = ByteArray(256 shl 10)
+                var left = length
+                while (left > 0) {
+                    val n = raf.read(buf, 0, minOf(buf.size.toLong(), left).toInt())
+                    if (n < 0) throw EOFException()
+                    out.write(buf, 0, n); left -= n
+                    progress?.invoke(length - left)
+                }
+            } else body?.let(out::write)
+            out.flush()
+            return parse(s.getInputStream().readBytes())
         }
     }
+
+    /** Réponse HTTP/1.1 complète (statut, en-têtes, corps éventuellement « chunked »). */
+    fun parse(r: ByteArray): Resp {
+        val text = String(r, Charsets.ISO_8859_1)
+        val end = text.indexOf("\r\n\r\n").takeIf { it >= 0 } ?: throw CloudException(Reason.BAD_RESPONSE)
+        val lines = text.substring(0, end).split("\r\n")
+        val code = lines[0].split(" ").getOrNull(1)?.toIntOrNull() ?: throw CloudException(Reason.BAD_RESPONSE, detail = lines[0])
+        val headers = lines.drop(1).filter { ':' in it }
+            .groupBy({ it.substringBefore(':').trim() as String? }, { it.substringAfter(':').trim() })
+        var body = text.substring(end + 4)
+        if (headers.entries.any { it.key.equals("Transfer-Encoding", true) && it.value.any { v -> v.contains("chunked", true) } }) {
+            val sb = StringBuilder()
+            var i = 0
+            while (true) {
+                val eol = body.indexOf("\r\n", i).takeIf { it >= 0 } ?: break
+                val n = body.substring(i, eol).substringBefore(';').trim().toIntOrNull(16) ?: break
+                if (n == 0) break
+                sb.append(body, eol + 2, minOf(body.length, eol + 2 + n)); i = eol + 2 + n + 2
+            }
+            body = sb.toString()
+        }
+        return Resp(code, String(body.toByteArray(Charsets.ISO_8859_1), Charsets.UTF_8), headers)
+    }
+
+    /** getcontentlength d'une réponse PROPFIND (préfixe d'espace de noms quelconque). */
+    fun davLength(xml: String) =
+        Regex("<(?:[\\w-]+:)?getcontentlength\\b[^>]*>\\s*(\\d+)\\s*<", RegexOption.IGNORE_CASE).find(xml)?.groupValues?.get(1)?.toLong()
 
     fun tag(name: String, body: String) = Regex("<$name>([^<]*)</$name>").find(body)?.groupValues?.get(1)
 
@@ -318,12 +388,7 @@ class S3Backend(
         if (size <= threshold) { req("PUT", url(key), file = file, len = size, progress = progress); return }
         // multipart : parties de 16 Mio (plus si > 10 000 parties) ; les parties déjà envoyées sont gardées pour la reprise
         val partSize = maxOf(partMin, (size + 9_999) / 10_000)
-        val id = resume.uploadId ?: run {
-            val r = req("POST", url(key, listOf("uploads" to "")), body = ByteArray(0))
-            (Http.tag("UploadId", r.body) ?: throw CloudException(Reason.BAD_RESPONSE)).also {
-                resume.uploadId = it; resume.etags.clear()
-            }
-        }
+        val id = resume.uploadId ?: create(key, resume)
         var offset = resume.etags.size * partSize
         progress(offset)
         try {
@@ -336,18 +401,50 @@ class S3Backend(
                 resume.etags += r.header("ETag") ?: ""
                 offset += len
             }
-            val xml = "<CompleteMultipartUpload>" + resume.etags.mapIndexed { i, e ->
-                "<Part><PartNumber>${i + 1}</PartNumber><ETag>$e</ETag></Part>"
-            }.joinToString("") + "</CompleteMultipartUpload>"
-            val r = req("POST", url(key, listOf("uploadId" to id)), body = xml.toByteArray())
-            // S3 peut répondre 200 avec une erreur dans le corps
-            if (Http.tag("Code", r.body) != null) throw Http.error(500, r.body)
+            complete(key, id, resume.etags)
         } catch (e: CloudException) {
             // envoi inconnu du serveur (expiré, annulé) : le prochain essai repart de zéro
             if (e.reason == Reason.NOT_FOUND) { resume.uploadId = null; resume.etags.clear() }
             throw e
         }
         resume.uploadId = null; resume.etags.clear()
+    }
+
+    private fun create(key: String, resume: Resume): String {
+        val r = req("POST", url(key, listOf("uploads" to "")), body = ByteArray(0))
+        return (Http.tag("UploadId", r.body) ?: throw CloudException(Reason.BAD_RESPONSE)).also {
+            resume.uploadId = it; resume.etags.clear()
+        }
+    }
+
+    private fun complete(key: String, id: String, etags: List<String>) {
+        val xml = "<CompleteMultipartUpload>" + etags.mapIndexed { i, e ->
+            "<Part><PartNumber>${i + 1}</PartNumber><ETag>$e</ETag></Part>"
+        }.joinToString("") + "</CompleteMultipartUpload>"
+        val r = req("POST", url(key, listOf("uploadId" to id)), body = xml.toByteArray())
+        // S3 peut répondre 200 avec une erreur dans le corps
+        if (Http.tag("Code", r.body) != null) throw Http.error(500, r.body)
+    }
+
+    /** Un morceau = une partie multipart (≥ 5 Mio sauf la dernière : DIRECT_CHUNK convient, 10 000 parties = 10 Tio). */
+    override fun putChunk(chunk: File, key: String, part: Int, offset: Long, total: Long, resume: Resume, progress: (Long) -> Unit) {
+        val last = offset + chunk.length() >= total
+        // multipart perdu alors que des parties précédentes ne sont plus en local : tout reprendre
+        val id = resume.uploadId ?: if (part == 1) create(key, resume) else throw CloudException(Reason.NOT_FOUND)
+        try {
+            val r = req("PUT", url(key, listOf("partNumber" to "$part", "uploadId" to id)), file = chunk, len = chunk.length(),
+                progress = progress)
+            while (resume.etags.size < part) resume.etags += ""
+            resume.etags[part - 1] = r.header("ETag") ?: ""
+            while (resume.etags.size > part) resume.etags.removeAt(resume.etags.size - 1)
+            if (last) { complete(key, id, resume.etags); resume.uploadId = null; resume.etags.clear() }
+        } catch (e: CloudException) {
+            // déjà assemblé (coupure juste après Complete) : le fichier final est là, entier
+            if (e.reason == Reason.NOT_FOUND && last && runCatching {
+                    Http.call("HEAD", url(key), signer.sign("HEAD", url(key))).header("Content-Length")?.toLong()
+                }.getOrNull() == total) { resume.uploadId = null; resume.etags.clear(); return }
+            throw e
+        }
     }
 
     override fun abort(key: String, resume: Resume) {
@@ -363,6 +460,13 @@ class S3Backend(
 // MARK: - WebDAV
 
 class WebDavBackend(private val s: Storage, secret: String) : Backend {
+    companion object {
+        const val NEXTCLOUD = "nextcloud"       // envoi par morceaux v2 (dossier uploads, MOVE .file)
+        const val PATCH = "sabredav"            // PATCH application/x-sabredav-partialupdate
+        const val RANGE = "content-range"       // PUT Content-Range (Apache mod_dav)
+        const val NONE = "none"
+        val CHUNKED = setOf(NEXTCLOUD, PATCH, RANGE)
+    }
     private val auth = mapOf("Authorization" to "Basic " + Base64.getEncoder().encodeToString("${s.user}:$secret".toByteArray()))
 
     fun url(key: String): String {
@@ -371,12 +475,95 @@ class WebDavBackend(private val s: Storage, secret: String) : Backend {
         return base + "/" + SigV4.encodePath(key)
     }
 
-    override fun upload(file: File, key: String, resume: Resume, progress: (Long) -> Unit) {
-        // dossiers manquants un par un (405 = existe déjà ; le PUT dira s'il y a vraiment un souci)
+    private fun ok(r: Http.Resp) = r.also { if (it.code !in 200..299) throw Http.error(it.code, it.body) }
+
+    /** Dossiers manquants un par un (405 = existe déjà ; le PUT dira s'il y a vraiment un souci). */
+    private fun mkdirs(key: String) {
         val dirs = key.split("/").dropLast(1).filter { it.isNotEmpty() }
-        for (i in dirs.indices) runCatching { Http.rawStatus("MKCOL", url(dirs.take(i + 1).joinToString("/") + "/"), auth) }
-        val r = Http.call("PUT", url(key), auth, file = file, length = file.length(), progress = progress)
-        if (r.code !in 200..299) throw Http.error(r.code, r.body)
+        for (i in dirs.indices) runCatching { Http.raw("MKCOL", url(dirs.take(i + 1).joinToString("/") + "/"), auth) }
+    }
+
+    override fun upload(file: File, key: String, resume: Resume, progress: (Long) -> Unit) {
+        mkdirs(key)
+        ok(Http.call("PUT", url(key), auth, file = file, length = file.length(), progress = progress))
+    }
+
+    /** Dossier d'envoi Nextcloud/ownCloud : …/remote.php/dav/uploads/<utilisateur>/<id>. */
+    private fun uploadDir(id: String): String {
+        val base = s.url.trim().trimEnd('/')
+        val i = base.indexOf("/remote.php/dav")
+        if (i < 0) throw CloudException(Reason.BAD_CONFIG)
+        // utilisateur de l'URL (…/files/<id>/…) : peut différer de l'identifiant de connexion (e-mail)
+        val tail = base.substring(i)
+        val user = if (tail.startsWith("/remote.php/dav/files/")) tail.removePrefix("/remote.php/dav/files/").substringBefore('/')
+                   else SigV4.encode(s.user)
+        return base.substring(0, i) + "/remote.php/dav/uploads/$user/$id"
+    }
+
+    override fun putChunk(chunk: File, key: String, part: Int, offset: Long, total: Long, resume: Resume, progress: (Long) -> Unit) {
+        val len = chunk.length()
+        val last = offset + len >= total
+        if (part == 1) mkdirs(key)
+        resume.started = true
+        when (resume.method ?: s.chunkMethod) {
+            NEXTCLOUD -> {
+                val dest = mapOf("Destination" to url(key), "OC-Total-Length" to "$total")
+                val id = resume.uploadId ?: if (part == 1) "rafale-" + UUID.randomUUID() else throw CloudException(Reason.NOT_FOUND)
+                if (resume.uploadId == null) { ok(Http.raw("MKCOL", uploadDir(id), auth + dest)); resume.uploadId = id }
+                // morceau renvoyé = écrasé ; dossier disparu (expiré) = 404 → tout reprendre
+                ok(Http.call("PUT", uploadDir(id) + "/%05d".format(part), auth + dest, file = chunk, length = len, progress = progress))
+                if (last) { ok(Http.raw("MOVE", "${uploadDir(id)}/.file", auth + dest)); resume.uploadId = null }
+            }
+            // 1er morceau : PUT simple (crée / tronque) ; les suivants écrivent à leur position exacte (renvoi idempotent)
+            PATCH -> if (part == 1) upload(chunk, key, resume, progress) else ok(Http.raw("PATCH", url(key), auth + mapOf(
+                "Content-Type" to "application/x-sabredav-partialupdate",
+                "X-Update-Range" to "bytes=$offset-${offset + len - 1}"), file = chunk, length = len, progress = progress))
+            RANGE -> if (part == 1) upload(chunk, key, resume, progress) else ok(Http.call("PUT", url(key),
+                auth + ("Content-Range" to "bytes $offset-${offset + len - 1}/*"), file = chunk, length = len, progress = progress))
+            else -> throw UnsupportedOperationException()
+        }
+    }
+
+    override fun abort(key: String, resume: Resume) {
+        if (!resume.started) return
+        if ((resume.method ?: s.chunkMethod) == NEXTCLOUD) resume.uploadId?.let { runCatching { Http.call("DELETE", uploadDir(it) + "/", auth) } }
+        runCatching { delete(key) }
+        resume.uploadId = null
+    }
+
+    /** Taille distante : PROPFIND Depth 0, sinon HEAD. */
+    fun size(key: String): Long? {
+        val r = Http.raw("PROPFIND", url(key), auth + mapOf("Depth" to "0", "Content-Type" to "application/xml; charset=utf-8"),
+            body = """<?xml version="1.0" encoding="utf-8"?><d:propfind xmlns:d="DAV:"><d:prop><d:getcontentlength/></d:prop></d:propfind>""".toByteArray())
+        if (r.code == 207) Http.davLength(r.body)?.let { return it }
+        return Http.call("HEAD", url(key), auth).takeIf { it.code in 200..299 }?.header("Content-Length")?.toLongOrNull()
+    }
+
+    /**
+     * Méthode d'envoi par morceaux de ce serveur, VÉRIFIÉE : un petit fichier envoyé en 2 morceaux doit arriver entier
+     * (taille et contenu). Essais dans l'ordre Nextcloud/ownCloud, SabreDAV PATCH, PUT Content-Range ; sinon NONE.
+     */
+    fun detectChunking(tmpDir: File): String {
+        val key = s.key(".rafale-chunk-test.bin")
+        val nc = s.url.contains("/remote.php/dav")
+        for (m in listOfNotNull(NEXTCLOUD.takeIf { nc }, PATCH, RANGE)) {
+            // Nextcloud : morceaux de 5 Mo minimum (sauf le dernier)
+            val a = ByteArray(if (m == NEXTCLOUD) 5 shl 20 else 7) { ('a' + it % 26).code.toByte() }
+            val b = "rafale".toByteArray()
+            val f1 = File(tmpDir, "rafale-chunk1").apply { writeBytes(a) }
+            val f2 = File(tmpDir, "rafale-chunk2").apply { writeBytes(b) }
+            val r = Resume(method = m)
+            val good = runCatching {
+                putChunk(f1, key, 1, 0, (a.size + b.size).toLong(), r) {}
+                putChunk(f2, key, 2, a.size.toLong(), (a.size + b.size).toLong(), r) {}
+                size(key) == (a.size + b.size).toLong() &&
+                    Http.call("GET", url(key), auth).body == String(a + b)
+            }.getOrDefault(false)
+            runCatching { abort(key, r) }
+            f1.delete(); f2.delete()
+            if (good) return m
+        }
+        return NONE
     }
 
     override fun delete(key: String) {
@@ -412,7 +599,13 @@ class FtpBackend(private val s: Storage, private val secret: String) : Backend {
         }
     }
 
-    override fun upload(file: File, key: String, resume: Resume, progress: (Long) -> Unit): Unit = session { c ->
+    override fun upload(file: File, key: String, resume: Resume, progress: (Long) -> Unit) = put(file, key, 0, resume, progress)
+    override fun putChunk(chunk: File, key: String, part: Int, offset: Long, total: Long, resume: Resume, progress: (Long) -> Unit) =
+        put(chunk, key, offset, resume, progress)
+    override fun abort(key: String, resume: Resume) { if (resume.started) runCatching { delete(key) } }
+
+    /** Écrit [file] à la position [base] de [key] : reprend après ce que le serveur a déjà (APPE), sinon écrase (STOR). */
+    private fun put(file: File, key: String, base: Long, resume: Resume, progress: (Long) -> Unit): Unit = session { c ->
         val dir = key.substringBeforeLast('/', "")
         if (dir.isNotEmpty()) {
             val parts = dir.split("/")
@@ -420,10 +613,11 @@ class FtpBackend(private val s: Storage, private val secret: String) : Backend {
         }
         // reprise : seulement si un essai précédent a déjà écrit ce fichier (sinon on écrase)
         val size = file.length()
-        val off = if (resume.started) runCatching { c.getSize(key)?.trim()?.toLong() }.getOrNull()?.takeIf { it in 1..size } ?: 0L else 0L
+        val have = if (resume.started || base > 0) runCatching { c.getSize(key)?.trim()?.toLong() }.getOrNull() ?: 0L else 0L
+        val off = if (base == 0L && have > size) 0L else appendSkip(have, base, size)
         if (off == size && size > 0) { progress(size); return@session }
-        if (off > 0) c.restartOffset = off
-        val out = c.storeFileStream(key) ?: throw CloudException(Reason.HTTP, c.replyCode, c.replyString?.trim())
+        val out = (if (base + off > 0) c.appendFileStream(key) else c.storeFileStream(key))
+            ?: throw CloudException(Reason.HTTP, c.replyCode, c.replyString?.trim())
         resume.started = true
         FileInputStream(file).use { inp ->
             inp.channel.position(off)
@@ -533,7 +727,13 @@ class SshBackend(private val s: Storage, private val secret: String, private val
         return ch.exitStatus
     }
 
-    override fun upload(file: File, key: String, resume: Resume, progress: (Long) -> Unit): Unit = session { ss ->
+    override fun upload(file: File, key: String, resume: Resume, progress: (Long) -> Unit) = put(file, key, 0, resume, progress)
+    /** SFTP seulement : SCP ne sait pas écrire à une position (Cloud.chunkable l'exclut). */
+    override fun putChunk(chunk: File, key: String, part: Int, offset: Long, total: Long, resume: Resume, progress: (Long) -> Unit) =
+        put(chunk, key, offset, resume, progress)
+    override fun abort(key: String, resume: Resume) { if (resume.started) runCatching { delete(key) } }
+
+    private fun put(file: File, key: String, base: Long, resume: Resume, progress: (Long) -> Unit): Unit = session { ss ->
         val dir = key.substringBeforeLast('/', "")
         if (s.kind == Kind.SFTP) {
             val ch = ss.openChannel("sftp") as ChannelSftp
@@ -544,16 +744,22 @@ class SshBackend(private val s: Storage, private val secret: String, private val
                     for (i in parts.indices) parts.take(i + 1).joinToString("/").takeIf { it.isNotEmpty() }
                         ?.let { p -> runCatching { ch.mkdir(p) } }
                 }
+                // reprise : après ce que le serveur a déjà (seulement si un essai précédent a écrit), sinon on écrase
+                val size = file.length()
+                val have = if (resume.started || base > 0) runCatching { ch.stat(key).size }.getOrNull() ?: 0L else 0L
+                val off = if (base == 0L && have > size) 0L else appendSkip(have, base, size)
+                if (off == size && size > 0) { progress(size); return@session }
                 var err: Exception? = null
                 val mon = object : SftpProgressMonitor {
-                    var total = 0L
+                    var total = off
                     override fun init(op: Int, src: String?, dest: String?, max: Long) {}
                     override fun count(n: Long) = try { total += n; progress(total); true } catch (e: Exception) { err = e; false }
                     override fun end() {}
                 }
-                val mode = if (resume.started) ChannelSftp.RESUME else ChannelSftp.OVERWRITE
+                // APPEND : JSch écrit à la taille distante (= base + off), le flux local est déjà décalé d'autant
+                val mode = if (base + off > 0) ChannelSftp.APPEND else ChannelSftp.OVERWRITE
                 resume.started = true
-                try { ch.put(file.path, key, mon, mode) } catch (e: SftpException) {
+                try { FileInputStream(file).use { inp -> inp.channel.position(off); ch.put(inp, key, mon, mode) } } catch (e: SftpException) {
                     err?.let { throw it }
                     if (e.id == ChannelSftp.SSH_FX_PERMISSION_DENIED) throw CloudException(Reason.DENIED, detail = e.message)
                     throw CloudException(Reason.HTTP, e.id, e.message)

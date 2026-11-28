@@ -20,6 +20,8 @@ class HttpError(val code: Int) : IOException("HTTP $code")
 class Engine(private val task: Task, private val onChange: () -> Unit) {
     private val minSplit = 1L shl 20          // pas de morceau < 1 Mo
     private val bytesSinceTick = java.util.concurrent.atomic.AtomicLong()
+    /** Position dans le fichier local de l'octet 0 du morceau en cours (mode morceaux), 0 sinon. */
+    private var shift = 0L
 
     suspend fun run() = coroutineScope {
         task.status = Status.ACTIVE
@@ -27,20 +29,20 @@ class Engine(private val task: Task, private val onChange: () -> Unit) {
         task.lastByteAt = 0
         onChange()
         val file = File(task.partPath)
-        // fichier partiel supprimé entre-temps : la progression enregistrée ne vaut plus rien
-        if (!file.exists()) synchronized(task.segments) { task.segments.clear() }
-        if (task.total < 0 || task.segments.isEmpty()) probe()
-
         file.parentFile?.mkdirs()
-        if (!task.resumable) {
-            // pas de Range : on repart de zéro, un seul flux
-            file.delete()
-            synchronized(task.segments) { task.segments.clear(); task.segments.add(Segment(0, Long.MAX_VALUE, 0)) }
-        } else {
-            RandomAccessFile(file, "rw").use { if (it.length() != task.total) it.setLength(task.total) }
-            if (task.segments.isEmpty()) split()
+        val target = Cloud.storage(task.dest)
+        if (task.directKey == null) {
+            // fichier partiel supprimé entre-temps : la progression enregistrée ne vaut plus rien
+            if (!file.exists()) synchronized(task.segments) { task.segments.clear() }
+            if (task.total < 0 || task.segments.isEmpty()) {
+                probe()
+                // destination stockage + Range + taille connue : morceaux téléchargés, envoyés puis effacés un par un
+                if (target != null && task.resumable && task.total > 0 && Cloud.chunkable(target)) {
+                    task.directKey = target.key(task.name)
+                    task.directResume.method = Cloud.storage(target.id)?.chunkMethod?.ifEmpty { null }
+                }
+            }
         }
-
         val ticker = launch {
             while (isActive) {
                 delay(1000)
@@ -49,9 +51,26 @@ class Engine(private val task: Task, private val onChange: () -> Unit) {
             }
         }
         try {
-            val workers = synchronized(task.segments) { task.segments.filter { it.remaining > 0 }.toList() }
-                .map { seg -> launch(Dispatchers.IO) { worker(seg, file) } }
-            workers.joinAll()
+            if (task.directKey != null) {
+                chunked(target ?: throw IOException(Downloads.app.getString(R.string.cloud_err_storage_gone)), file)
+                task.status = Status.DONE
+                task.finishedAt = System.currentTimeMillis()
+                onChange()
+                return@coroutineScope
+            }
+            if (!task.resumable) {
+                // pas de Range : on repart de zéro, un seul flux
+                file.delete()
+                synchronized(task.segments) { task.segments.clear(); task.segments.add(Segment(0, Long.MAX_VALUE, 0)) }
+            } else {
+                // copie complète vers un stockage : tout le fichier doit tenir dans le tampon
+                if (target != null) needSpace(file, synchronized(task.segments) {
+                    if (task.segments.isEmpty()) task.total else task.segments.sumOf { it.remaining }
+                })
+                RandomAccessFile(file, "rw").use { if (it.length() != task.total) it.setLength(task.total) }
+                if (task.segments.isEmpty()) split(0, task.total - 1)
+            }
+            fetch(file)
         } finally {
             ticker.cancel()
             task.speed = 0
@@ -102,15 +121,87 @@ class Engine(private val task: Task, private val onChange: () -> Unit) {
         if (task.name.isBlank()) task.name = "download"
     }
 
-    private fun split() = synchronized(task.segments) {
-        task.segments.clear()
+    /** Découpe [from, to] (inclus) en un morceau par connexion. */
+    private fun split(from: Long, to: Long) = synchronized(task.segments) {
         val n = task.connections.coerceAtLeast(1).toLong()
-        val size = maxOf(minSplit, (task.total + n - 1) / n)
-        var s = 0L
-        while (s < task.total) {
-            val e = minOf(task.total - 1, s + size - 1)
+        val size = maxOf(minSplit, (to - from + n) / n)
+        var s = from
+        while (s <= to) {
+            val e = minOf(to, s + size - 1)
             task.segments.add(Segment(s, e, s)); s = e + 1
         }
+    }
+
+    /** Un worker par segment restant (plus le vol de travail), jusqu'à ce que tout soit reçu. */
+    private suspend fun fetch(file: File) = coroutineScope {
+        synchronized(task.segments) { task.segments.filter { it.remaining > 0 }.toList() }
+            .map { seg -> launch(Dispatchers.IO) { worker(seg, file) } }.joinAll()
+    }
+
+    /** Télécharge [from, to] (inclus) dans [file] (octet [from] en position 0) ; reprend les segments déjà entamés. */
+    internal suspend fun fetchRange(from: Long, to: Long, file: File, need: (Long) -> Unit = { needSpace(file, it) }) {
+        synchronized(task.segments) {
+            val cur = task.segments.filter { it.start >= from }
+            if (!file.exists() || cur.isEmpty()) { task.segments.removeAll(cur); split(from, to) }
+        }
+        need(synchronized(task.segments) { task.segments.filter { it.start >= from }.sumOf { it.remaining } })
+        RandomAccessFile(file, "rw").use { if (it.length() != to - from + 1) it.setLength(to - from + 1) }
+        shift = from
+        fetch(file)
+    }
+
+    /**
+     * Mode morceaux : pour chaque morceau de DIRECT_CHUNK à partir du premier non confirmé, téléchargement (Range,
+     * connexions segmentées), envoi au stockage, effacement local. État persisté dans la tâche (reprise).
+     */
+    private suspend fun chunked(s: Storage, file: File) {
+        val r = task.directResume
+        val key = task.directKey!!
+        val b = Cloud.backendFor(s)
+        val job = currentCoroutineContext()[Job]!!
+        var reset = false
+        while (r.offset < task.total) {
+            val a = r.offset
+            val (part, e) = chunkAt(a, task.total)
+            fetchRange(a, e, file)
+            var attempt = 0
+            var restart = false
+            while (true) {
+                try {
+                    b.putChunk(file, key, part, a, task.total, r) { if (!job.isActive) throw CancellationException() }
+                    break
+                } catch (x: CancellationException) {
+                    throw x
+                } catch (x: Exception) {
+                    if (!job.isActive) throw CancellationException()
+                    // état distant perdu (multipart expiré, fichier partiel effacé) : on recommence tout, une fois
+                    if (x is CloudException && x.reason == Reason.NOT_FOUND && a > 0 && !reset) {
+                        reset = true; restart = true
+                        r.offset = 0; r.uploadId = null; r.etags.clear(); r.started = false
+                        synchronized(task.segments) { task.segments.clear() }
+                        file.delete()
+                        break
+                    }
+                    if (!Cloud.transient(x, s.kind) || ++attempt > 3) throw IOException(Cloud.human(x), x)
+                    delay(5_000L * (1 shl (2 * (attempt - 1))))     // 5 s, 20 s, 80 s
+                }
+            }
+            if (restart) continue
+            // morceau confirmé : les précédents se résument à un seul segment terminé
+            synchronized(task.segments) { task.segments.clear(); task.segments.add(Segment(0, e, e + 1)) }
+            r.offset = e + 1
+            Downloads.save()
+            file.delete()
+            onChange()
+        }
+    }
+
+    /** Échec immédiat si le tampon local ne peut pas recevoir [bytes]. */
+    private fun needSpace(file: File, bytes: Long) {
+        val free = android.os.StatFs(file.parentFile!!.path).availableBytes
+        if (free < bytes) throw IOException(Downloads.app.getString(R.string.err_space_need,
+            android.text.format.Formatter.formatShortFileSize(Downloads.app, bytes),
+            android.text.format.Formatter.formatShortFileSize(Downloads.app, free)))
     }
 
     /** Prend la moitié restante du plus gros morceau en cours. */
@@ -143,7 +234,7 @@ class Engine(private val task: Task, private val onChange: () -> Unit) {
                 val c = if (task.resumable) open(seg.pos, seg.end) else open(0, null)
                 try {
                     RandomAccessFile(file, "rw").use { raf ->
-                        raf.seek(seg.pos)
+                        raf.seek(seg.pos - shift)
                         val buf = ByteArray(64 * 1024)
                         c.inputStream.use { inp ->
                             while (true) {

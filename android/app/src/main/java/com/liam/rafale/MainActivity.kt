@@ -587,7 +587,8 @@ private fun TaskRow(item: Item) {
                 val failed = remote.firstOrNull { it.state == UState.FAILED }
                 val line = when {
                     target == null -> stringResource(R.string.cloud_err_storage_gone)
-                    item.status != Status.DONE -> stringResource(R.string.dest_pending, target.displayName)
+                    item.status != Status.DONE -> if (item.chunks > 0) stringResource(R.string.dest_direct, target.displayName, item.chunk, item.chunks)
+                        else stringResource(R.string.dest_pending, target.displayName)
                     failed != null -> stringResource(R.string.dest_failed, target.displayName, failed.error ?: "")
                     remote.isNotEmpty() && remote.all { it.state == UState.DONE } -> stringResource(R.string.dest_done, target.displayName)
                     else -> stringResource(R.string.dest_uploading, target.displayName,

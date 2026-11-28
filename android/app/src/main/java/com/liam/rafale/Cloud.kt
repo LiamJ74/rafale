@@ -107,6 +107,7 @@ fun Storage.toJson(): JSONObject = JSONObject().put("id", id).put("name", name).
     .put("pathStyle", pathStyle).put("url", url).put("host", host).put("port", port).put("tls", tls)
     .put("user", user).put("folder", folder).put("mode", mode.name)
     .put("autoCategories", JSONArray(autoCategories.toList())).put("deleteLocal", deleteLocal).put("hostKey", hostKey)
+    .put("chunkMethod", chunkMethod)
 
 fun storageFrom(o: JSONObject): Storage {
     val z = Storage()
@@ -117,7 +118,7 @@ fun storageFrom(o: JSONObject): Storage {
         o.optString("user"), o.optString("folder"),
         runCatching { Mode.valueOf(o.getString("mode")) }.getOrDefault(Mode.MANUAL),
         o.optJSONArray("autoCategories")?.let { a -> (0 until a.length()).map { a.getString(it) }.toSet() } ?: emptySet(),
-        o.optBoolean("deleteLocal"), o.optString("hostKey").ifEmpty { null })
+        o.optBoolean("deleteLocal"), o.optString("hostKey").ifEmpty { null }, o.optString("chunkMethod"))
 }
 
 /** Stockages et file d'envois. Les envois tournent dans le service au premier plan de Downloads. */
@@ -178,7 +179,7 @@ object Cloud {
         saveStorages()
     }
 
-    private fun setHostKey(id: String, key: String) {
+    fun setHostKey(id: String, key: String) {
         _storages.value = _storages.value.map { if (it.id == id) it.copy(hostKey = key) else it }
         saveStorages()
     }
@@ -187,7 +188,8 @@ object Cloud {
         storagesFile.writeText(JSONArray().apply { _storages.value.forEach { put(it.toJson()) } }.toString())
     }
 
-    class TestResult(val error: String?, val hostKey: String?)
+    /** [chunkMethod] : méthode WebDAV détectée ; [chunkLabel] : envoi par morceaux affiché (null = copie complète). */
+    class TestResult(val error: String?, val hostKey: String?, val chunkMethod: String = "", val chunkLabel: String? = null)
 
     /** Envoie puis supprime un petit fichier : vérifie l'adresse, les identifiants et le droit d'écriture. */
     suspend fun test(s: Storage, secret: String): TestResult = withContext(Dispatchers.IO) {
@@ -198,10 +200,54 @@ object Cloud {
             val key = s.key(".rafale-test.txt")
             b.upload(tmp, key, Resume()) {}
             b.delete(key)
-            TestResult(null, seen)
+            val m = if (b is WebDavBackend) b.detectChunking(app.cacheDir) else ""
+            TestResult(null, seen, m, chunkLabel(s.copy(chunkMethod = m)))
         } catch (e: Exception) {
             TestResult(human(e), seen)
         } finally { tmp.delete() }
+    }
+
+    // MARK: téléchargement direct par morceaux (piloté par Engine)
+
+    fun chunkLabel(s: Storage): String? = when (s.kind) {
+        Kind.S3 -> "S3 multipart"
+        Kind.FTP -> "FTP APPE"
+        Kind.SFTP -> "SFTP"
+        Kind.SCP -> null
+        Kind.WEBDAV -> when (s.chunkMethod) {
+            WebDavBackend.NEXTCLOUD -> "Nextcloud/ownCloud"
+            WebDavBackend.PATCH -> "SabreDAV PATCH"
+            WebDavBackend.RANGE -> "PUT Content-Range"
+            else -> null
+        }
+    }
+
+    /** Le stockage accepte-t-il l'envoi par morceaux ? WebDAV jamais testé : détection maintenant, mémorisée. */
+    fun chunkable(s: Storage): Boolean {
+        if (s.kind == Kind.WEBDAV && s.chunkMethod.isEmpty()) {
+            val m = runCatching { WebDavBackend(s, Secrets.get(s.id)).detectChunking(app.cacheDir) }.getOrNull() ?: return false
+            _storages.value = _storages.value.map { if (it.id == s.id) it.copy(chunkMethod = m) else it }
+            saveStorages()
+            return m in WebDavBackend.CHUNKED
+        }
+        return chunkLabel(s) != null
+    }
+
+    fun backendFor(s: Storage) = backend(s, Secrets.get(s.id)) { setHostKey(s.id, it) }
+
+    /** Envoi direct terminé : l'envoi apparaît comme réussi (lien, suppression distante). */
+    fun directDone(t: Task, s: Storage) {
+        val u = Upload(UUID.randomUUID().toString(), t.name, t.path, s.id, t.directKey!!, t.total, false, t.id)
+        u.state = UState.DONE; u.sent = u.size
+        synchronized(list) { list.add(0, u) }
+        publish(true); persist()
+        Notifier.uploadDone(app, u, s.displayName)
+    }
+
+    /** Job supprimé avant la fin : abandon côté serveur (multipart S3, dossier Nextcloud, fichier partiel). */
+    fun abortDirect(t: Task) {
+        val s = storage(t.dest) ?: return
+        runCatching { backendFor(s).abort(t.directKey ?: return, t.directResume) }
     }
 
     // MARK: envois
@@ -307,7 +353,7 @@ object Cloud {
         }
     }
 
-    private fun transient(e: Exception, kind: Kind): Boolean = when (e) {
+    fun transient(e: Exception, kind: Kind): Boolean = when (e) {
         // FTP : 4xx = refus passager, 5xx = définitif ; HTTP : 429 et 5xx sont passagers ; SSH : codes SFTP définitifs
         is CloudException -> e.reason == Reason.HTTP && when (kind) {
             Kind.FTP -> e.code in 400..499

@@ -22,6 +22,7 @@ data class Item(
     val isTorrent: Boolean = false, val seeds: Int = 0, val stalled: Boolean = false,
     val upSpeed: Long = 0, val uploaded: Long = 0, val sequential: Boolean = false,
     val dest: String? = null,
+    val chunk: Int = 0, val chunks: Int = 0,   // envoi direct par morceaux : morceau en cours / nombre (0 = copie complète)
 ) {
     val ratio get() = if (total > 0) uploaded.toFloat() / total else 0f
     val progress get() = if (total > 0) (done.toFloat() / total).coerceIn(0f, 1f) else 0f
@@ -187,6 +188,11 @@ object Downloads {
         val job = jobs.remove(id)
         synchronized(tasks) { tasks.remove(t) }
         schedule()
+        // envoi direct par morceaux inachevé : abandon côté serveur, et le morceau local ne sert plus à rien
+        if (t.directKey != null && t.status != Status.DONE) {
+            scope.launch(Dispatchers.IO) { job?.cancelAndJoin(); File(t.partPath).delete(); Cloud.abortDirect(t) }
+            return
+        }
         if (!deleteFile) { job?.cancel(); return }
         scope.launch(Dispatchers.IO) {
             job?.cancelAndJoin()      // le moteur a fini d'écrire avant qu'on efface
@@ -256,7 +262,7 @@ object Downloads {
         record(t)
         val s = Cloud.storage(t.dest)
         if (s != null) {
-            Cloud.enqueue(t.path, t.name, s, deleteLocal = true, taskId = t.id)
+            if (t.directKey != null) Cloud.directDone(t, s) else Cloud.enqueue(t.path, t.name, s, deleteLocal = true, taskId = t.id)
             return
         }
         val done = if (_settings.value.organize) organize(t) else t
@@ -332,14 +338,16 @@ object Downloads {
                     it.isTorrent, it.seeds,
                     // aucun octet reçu depuis 5 s alors que le téléchargement tourne
                     it.status == Status.ACTIVE && System.currentTimeMillis() - it.lastByteAt > 5000,
-                    it.upSpeed, it.uploaded, it.sequential, it.dest)
+                    it.upSpeed, it.uploaded, it.sequential, it.dest,
+                    if (it.directKey != null) minOf(chunkCount(it.total), chunkAt(it.directResume.offset, it.total).first) else 0,
+                    if (it.directKey != null) chunkCount(it.total) else 0)
             }
         }
         Notifier.progress(app, _items.value)
     }
 
     @Synchronized
-    private fun save() {
+    fun save() {
         val a = JSONArray()
         synchronized(tasks) { tasks.forEach { a.put(it.toJson()) } }
         runCatching {

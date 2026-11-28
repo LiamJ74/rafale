@@ -45,6 +45,9 @@ class Task(
     @Volatile var activeConnections = 0
     @Volatile var finishedAt: Long = 0
     val segments = mutableListOf<Segment>()
+    // téléchargement direct par morceaux : clé distante (null = copie complète) et état de l'envoi
+    @Volatile var directKey: String? = null
+    val directResume = Resume()
 
     val done: Long get() = if (isTorrent) torrentDone else synchronized(segments) {
         if (segments.isEmpty()) 0 else segments.sumOf { it.pos - it.start }
@@ -61,6 +64,8 @@ class Task(
         .put("total", total).put("status", status.name).put("error", error)
         .put("resumable", resumable).put("finishedAt", finishedAt)
         .put("segments", JSONArray().apply { synchronized(segments) { segments.forEach { put(it.toJson()) } } })
+        .put("directKey", directKey).put("dUploadId", directResume.uploadId).put("dEtags", JSONArray(directResume.etags.toList()))
+        .put("dStarted", directResume.started).put("dOffset", directResume.offset).put("dMethod", directResume.method)
 
     companion object {
         fun from(o: JSONObject) = Task(
@@ -82,6 +87,12 @@ class Task(
             finishedAt = o.optLong("finishedAt")
             val a = o.optJSONArray("segments") ?: JSONArray()
             for (i in 0 until a.length()) segments.add(Segment.from(a.getJSONObject(i)))
+            directKey = o.optString("directKey").ifEmpty { null }
+            directResume.uploadId = o.optString("dUploadId").ifEmpty { null }
+            o.optJSONArray("dEtags")?.let { e -> for (i in 0 until e.length()) directResume.etags += e.getString(i) }
+            directResume.started = o.optBoolean("dStarted")
+            directResume.offset = o.optLong("dOffset")
+            directResume.method = o.optString("dMethod").ifEmpty { null }
         }
     }
 }
