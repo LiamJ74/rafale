@@ -166,6 +166,10 @@
     <!-- notifications -->
     <string name="ch_progress">Téléchargements en cours</string>
     <string name="ch_done">Téléchargements terminés</string>
+    <string name="ch_started">Téléchargements lancés</string>
+    <string name="notif_started">Téléchargement lancé</string>
+    <string name="set_ask_download">Demander avant de télécharger</string>
+    <string name="set_ask_download_hint">Désactivé : les liens capturés partent aussitôt, avec un simple avis pour annuler.</string>
     <string name="notif_running">%d en cours</string>
     <string name="notif_queued">%d en attente</string>
     <string name="notif_ready">Prêt</string>

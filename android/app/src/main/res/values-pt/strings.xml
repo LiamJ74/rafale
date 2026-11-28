@@ -153,6 +153,10 @@
 
     <string name="ch_progress">Downloads em andamento</string>
     <string name="ch_done">Downloads concluídos</string>
+    <string name="ch_started">Downloads iniciados</string>
+    <string name="notif_started">Download iniciado</string>
+    <string name="set_ask_download">Perguntar antes de transferir</string>
+    <string name="set_ask_download_hint">Desativado: os links capturados começam de imediato, com um simples aviso para cancelar.</string>
     <string name="notif_running">%d em andamento</string>
     <string name="notif_queued">%d na fila</string>
     <string name="notif_ready">Pronto</string>

@@ -51,6 +51,8 @@ data class Settings(
     val deleteFiles: Boolean = false,
     // apparence : id d'un thème de docs/themes.json, ou « auto » (suit le mode sombre du système)
     val theme: String = "auto",
+    // captures (navigateur, partage, magnet, .torrent) : fenêtre de confirmation, sinon départ direct
+    val askBeforeDownload: Boolean = true,
 ) {
     fun toJson() = JSONObject().put("maxConcurrent", maxConcurrent).put("connections", connections)
         .put("speedLimitKBs", speedLimitKBs).put("organize", organize)
@@ -58,6 +60,7 @@ data class Settings(
         .put("listenPort", listenPort).put("dht", dht).put("lsd", lsd).put("utp", utp).put("encryption", encryption)
         .put("maxPeers", maxPeers).put("extraTrackers", extraTrackers).put("sequentialDefault", sequentialDefault)
         .put("deleteAsk", deleteAsk).put("deleteFiles", deleteFiles).put("theme", theme)
+        .put("askBeforeDownload", askBeforeDownload)
     companion object {
         fun from(o: JSONObject) = Settings(o.optInt("maxConcurrent", 3), o.optInt("connections", 8),
             o.optInt("speedLimitKBs", 0), o.optBoolean("organize", false),
@@ -65,7 +68,7 @@ data class Settings(
             o.optInt("listenPort", 0), o.optBoolean("dht", true), o.optBoolean("lsd", true), o.optBoolean("utp", true),
             o.optInt("encryption", 1), o.optInt("maxPeers", 200), o.optBoolean("extraTrackers", true),
             o.optBoolean("sequentialDefault", false), o.optBoolean("deleteAsk", true), o.optBoolean("deleteFiles", false),
-            o.optString("theme", "auto"))
+            o.optString("theme", "auto"), o.optBoolean("askBeforeDownload", true))
     }
 }
 
@@ -120,16 +123,17 @@ object Downloads {
 
     // MARK: actions
 
+    /** Renvoie l'id du téléchargement créé, null si refusé ou déjà en cours. */
     fun add(url: String, name: String?, referrer: String? = null, cookies: String? = null,
-            userAgent: String? = null, paused: Boolean = false, connections: Int? = null, dest: String? = null) {
+            userAgent: String? = null, paused: Boolean = false, connections: Int? = null, dest: String? = null): String? {
         val clean = url.trim()
         if (clean.startsWith("magnet:") || (clean.startsWith("/") && clean.endsWith(".torrent"))) {
-            addTorrent(clean, name, paused, dest); return
+            return addTorrent(clean, name, paused, dest)
         }
-        if (!clean.startsWith("http://") && !clean.startsWith("https://")) return
+        if (!clean.startsWith("http://") && !clean.startsWith("https://")) return null
         synchronized(tasks) {
             // idempotence : même URL déjà en cours
-            if (tasks.any { it.url == clean && it.status in setOf(Status.QUEUED, Status.ACTIVE, Status.PAUSED) }) return
+            if (tasks.any { it.url == clean && it.status in setOf(Status.QUEUED, Status.ACTIVE, Status.PAUSED) }) return null
         }
         val guessed = name?.takeIf { it.isNotBlank() }
             ?: runCatching { java.net.URLDecoder.decode(clean.substringBefore('?').substringAfterLast('/'), "UTF-8") }.getOrNull()
@@ -140,12 +144,13 @@ object Downloads {
         synchronized(tasks) { tasks.add(0, t) }
         ensureService()
         schedule()
+        return t.id
     }
 
     /** Lien magnet ou chemin d'un fichier .torrent local. */
-    fun addTorrent(source: String, name: String? = null, paused: Boolean = false, dest: String? = null) {
+    fun addTorrent(source: String, name: String? = null, paused: Boolean = false, dest: String? = null): String? {
         synchronized(tasks) {
-            if (tasks.any { it.url == source && it.status != Status.DONE }) return
+            if (tasks.any { it.url == source && it.status != Status.DONE }) return null
         }
         val dn = if (source.startsWith("magnet:"))
             Regex("[?&]dn=([^&]+)").find(source)?.groupValues?.get(1)?.let { java.net.URLDecoder.decode(it, "UTF-8") }
@@ -156,6 +161,7 @@ object Downloads {
         synchronized(tasks) { tasks.add(0, t) }
         ensureService()
         schedule()
+        return t.id
     }
 
     /** Destination « stockage » : téléchargement dans le tampon privé de l'app, envoyé puis supprimé. */

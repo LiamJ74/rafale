@@ -15,6 +15,7 @@ import java.io.File
 object Notifier {
     const val CH_PROGRESS = "progress"
     const val CH_DONE = "done"
+    const val CH_STARTED = "started"
     const val ID_PROGRESS = 1
     private const val GROUP = "rafale.downloads"
 
@@ -22,6 +23,8 @@ object Notifier {
         val nm = c.getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(NotificationChannel(CH_PROGRESS, c.getString(R.string.ch_progress), NotificationManager.IMPORTANCE_LOW))
         nm.createNotificationChannel(NotificationChannel(CH_DONE, c.getString(R.string.ch_done), NotificationManager.IMPORTANCE_DEFAULT))
+        // bandeau éphémère (sans voler le focus) quand une capture part sans confirmation
+        nm.createNotificationChannel(NotificationChannel(CH_STARTED, c.getString(R.string.ch_started), NotificationManager.IMPORTANCE_HIGH))
     }
 
     /** Couleur d'accent des notifications : accentA du thème choisi. */
@@ -182,6 +185,17 @@ object Notifier {
         c.getSystemService(NotificationManager::class.java).notify(t.id.hashCode(), b.build())
     }
 
+    fun startedId(id: String) = ("st$id").hashCode()
+
+    /** « Téléchargement lancé » + Annuler (supprime le job et le fichier partiel), comme le StartedToast du Mac. */
+    fun started(c: Context, id: String, name: String) {
+        c.getSystemService(NotificationManager::class.java).notify(startedId(id),
+            Notification.Builder(c, CH_STARTED).setColor(accent(c)).setSmallIcon(android.R.drawable.stat_sys_download)
+                .setContentTitle(c.getString(R.string.notif_started)).setContentText(name)
+                .addAction(action(c, ActionReceiver.ABORT, id, c.getString(R.string.notif_cancel), android.R.drawable.ic_menu_close_clear_cancel))
+                .setTimeoutAfter(8000).setAutoCancel(true).setContentIntent(openApp(c)).build())
+    }
+
     fun failed(c: Context, t: Task) {
         c.getSystemService(NotificationManager::class.java).notify(t.id.hashCode(),
             Notification.Builder(c, CH_DONE).setColor(accent(c)).setSmallIcon(android.R.drawable.stat_notify_error)
@@ -198,6 +212,7 @@ class ActionReceiver : BroadcastReceiver() {
         const val RESUME = "com.liam.rafale.RESUME"
         const val CANCEL = "com.liam.rafale.CANCEL"
         const val UPLOAD_RETRY = "com.liam.rafale.UPLOAD_RETRY"
+        const val ABORT = "com.liam.rafale.ABORT"
     }
     override fun onReceive(c: Context, i: Intent) {
         Downloads.init(c)
@@ -213,6 +228,12 @@ class ActionReceiver : BroadcastReceiver() {
                 // n'arrive que si « Ne plus demander » est coché : on applique le choix mémorisé
                 Downloads.remove(id, Downloads.settings.value.deleteFiles)
                 c.getSystemService(NotificationManager::class.java).cancel(id.hashCode())
+            }
+            ABORT -> {
+                // « Annuler » de la notification « Téléchargement lancé » : job et fichier partiel supprimés
+                Downloads.remove(id, deleteFile = true)
+                val nm = c.getSystemService(NotificationManager::class.java)
+                nm.cancel(id.hashCode()); nm.cancel(Notifier.startedId(id))
             }
         }
     }

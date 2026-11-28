@@ -153,6 +153,10 @@
 
     <string name="ch_progress">Descargas en curso</string>
     <string name="ch_done">Descargas completadas</string>
+    <string name="ch_started">Descargas iniciadas</string>
+    <string name="notif_started">Descarga iniciada</string>
+    <string name="set_ask_download">Preguntar antes de descargar</string>
+    <string name="set_ask_download_hint">Desactivado: los enlaces capturados empiezan al instante, con un simple aviso para cancelar.</string>
     <string name="notif_running">%d en curso</string>
     <string name="notif_queued">%d en espera</string>
     <string name="notif_ready">Listo</string>

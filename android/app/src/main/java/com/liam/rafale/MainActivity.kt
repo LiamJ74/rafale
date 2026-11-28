@@ -153,7 +153,7 @@ fun Home() {
         Column(Modifier.fillMaxSize().systemBarsPadding()) {
             // en-tête
             Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(30.dp).clip(RoundedCornerShape(9.dp)).background(C.flow), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(30.dp).clip(RoundedCornerShape(9.dp)).background(C.logo), contentAlignment = Alignment.Center) {
                     Icon(Icons.Rounded.KeyboardDoubleArrowDown, null, tint = C.onAccent, modifier = Modifier.size(20.dp))
                 }
                 Spacer(Modifier.width(10.dp))
@@ -749,7 +749,7 @@ private fun share(ctx: android.content.Context, item: Item) {
 private fun EmptyState(all: Boolean, onAdd: () -> Unit) {
     Column(Modifier.fillMaxSize().padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center) {
-        Box(Modifier.size(84.dp).clip(RoundedCornerShape(24.dp)).background(C.flow), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(84.dp).clip(RoundedCornerShape(24.dp)).background(C.logo), contentAlignment = Alignment.Center) {
             Icon(Icons.Rounded.KeyboardDoubleArrowDown, null, tint = C.onAccent, modifier = Modifier.size(48.dp))
         }
         Spacer(Modifier.height(18.dp))
@@ -805,6 +805,9 @@ private fun SettingsSheet(s: Settings, onDismiss: () -> Unit) {
             AppearanceSection(s)
             HorizontalDivider(color = C.stroke)
             ModeCard()
+            Toggle(stringResource(R.string.set_ask_download), stringResource(R.string.set_ask_download_hint), s.askBeforeDownload) {
+                Downloads.updateSettings(s.copy(askBeforeDownload = it))
+            }
             Stepper(stringResource(R.string.set_concurrent), s.maxConcurrent, 1..10) { Downloads.updateSettings(s.copy(maxConcurrent = it)) }
             Stepper(stringResource(R.string.set_connections), s.connections, 1..32) { Downloads.updateSettings(s.copy(connections = it)) }
             Text(stringResource(R.string.set_connections_hint), color = C.faint, fontSize = 12.sp)

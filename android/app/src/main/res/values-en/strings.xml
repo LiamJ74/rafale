@@ -147,6 +147,10 @@
 
     <string name="ch_progress">Downloads in progress</string>
     <string name="ch_done">Completed downloads</string>
+    <string name="ch_started">Started downloads</string>
+    <string name="notif_started">Download started</string>
+    <string name="set_ask_download">Ask before downloading</string>
+    <string name="set_ask_download_hint">Off: captured links start right away, with a simple notice to cancel.</string>
     <string name="notif_running">%d downloading</string>
     <string name="notif_queued">%d queued</string>
     <string name="notif_ready">Ready</string>

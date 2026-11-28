@@ -39,7 +39,12 @@ class CaptureActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        parse(intent)?.let(queue::add) ?: run { finish(); return }
+        val first = parse(intent) ?: run { finish(); return }
+        if (!Downloads.settings.value.askBeforeDownload) {
+            window.setDimAmount(0f)          // rien ne s'affiche : départ direct + notification
+            startDirect(first); finish(); return
+        }
+        queue.add(first)
         setContent {
             RafaleTheme {
                 val current = queue.lastOrNull()
@@ -59,7 +64,15 @@ class CaptureActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        parse(intent)?.let { c -> if (queue.none { it.url == c.url }) queue.add(c) }
+        val c = parse(intent) ?: return
+        if (!Downloads.settings.value.askBeforeDownload) { startDirect(c); if (queue.isEmpty()) finish(); return }
+        if (queue.none { it.url == c.url }) queue.add(c)
+    }
+
+    /** « Demander avant de télécharger » désactivé : on lance tout de suite (torrents compris). */
+    private fun startDirect(c: Capture) {
+        val id = Downloads.add(c.url, c.name, c.referrer, c.cookies, c.userAgent) ?: return   // déjà en cours
+        Notifier.started(this, id, c.name.ifBlank { c.url })
     }
 
     private fun parse(i: Intent): Capture? {

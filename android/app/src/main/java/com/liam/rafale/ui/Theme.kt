@@ -47,6 +47,8 @@ data class Palette(
 ) {
     /** Dégradé d'accent : boutons, progression, sélection. */
     val flow = Brush.horizontalGradient(listOf(accentA, accentB))
+    /** Logo : même dégradé, en diagonale comme l'icône du lanceur. */
+    val logo = Brush.linearGradient(listOf(accentA, accentB))
     /** Fond des feuilles et dialogues : les cartes (surface) s'y détachent. */
     val sheet get() = bg
     /** Voile léger dérivé du texte (pistes, boutons ronds) : gris clair en Clair, voile clair en sombre. */
