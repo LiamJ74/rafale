@@ -118,6 +118,7 @@ struct AddRequest: Codable {
     var ask: Bool? = nil         // true = montrer la fenêtre de confirmation
     var paused: Bool? = nil      // true = « Plus tard » : ajouté en pause
     var storage: String? = nil   // id d'un stockage direct ; "" = dossier local ; nil = destination par défaut
+    var remoteFolder: String? = nil   // dossier distant pour ce téléchargement (nil = celui du stockage)
 }
 
 @MainActor
@@ -256,7 +257,7 @@ final class Store: ObservableObject {
     private func directDir(_ r: AddRequest) -> String? {
         let id = r.storage ?? (r.dir == nil ? settings.defaultStorage : "")
         guard let uuid = UUID(uuidString: id), let s = Cloud.shared.storage(uuid), s.direct else { return nil }
-        return Cloud.shared.directDir(s)
+        return Cloud.shared.directDir(s, folder: r.remoteFolder)
     }
 
     /// Fin d'un téléchargement : historique, notification, puis envoi (direct ou automatique).

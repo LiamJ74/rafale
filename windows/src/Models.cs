@@ -66,6 +66,7 @@ public sealed class AddRequest
     public bool? Ask { get; set; }           // true = montrer la fenêtre de confirmation
     public bool? Paused { get; set; }        // true = « Plus tard » : ajouté en pause
     public string? Storage { get; set; }     // id d'un stockage : téléchargement direct dedans
+    public string? RemoteFolder { get; set; } // dossier distant pour ce téléchargement (null = celui du stockage)
 }
 
 public enum Category { Video, Music, Document, Archive, App, Image, Other }

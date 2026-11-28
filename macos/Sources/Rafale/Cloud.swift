@@ -76,6 +76,13 @@ struct CloudStorage: Codable, Identifiable, Equatable, Hashable {
         let f = folder.trimmingCharacters(in: CharacterSet(charactersIn: "/ "))
         return f.isEmpty ? name : f + "/" + name
     }
+    /// Dossier distant saisi : sans « . » ni « .. » ni slashes en trop ; garde le « / » initial (chemin absolu FTP/SSH).
+    static func cleanFolder(_ raw: String) -> String {
+        let t = raw.trimmingCharacters(in: .whitespaces)
+        let parts = t.split(whereSeparator: { $0 == "/" || $0 == "\\" }).map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty && $0 != "." && $0 != ".." }
+        return (t.hasPrefix("/") ? "/" : "") + parts.joined(separator: "/")
+    }
     func accepts(_ fileName: String) -> Bool {
         autoUpload && !direct && (autoCategories.isEmpty || autoCategories.contains(Category.of(fileName).rawValue))
     }
@@ -664,21 +671,30 @@ final class Cloud: ObservableObject {
     // ponytail: aria2 écrit d'abord dans un dossier tampon puis on envoie ; un vrai flux GET→PUT casserait
     // le multi-connexions et la reprise. À revoir seulement si le disque local devient la limite.
 
-    /// Caches/Rafale/direct/<id du stockage> : le dossier encode la destination, ce qui survit à un redémarrage d'aria2.
+    /// Caches/Rafale/direct/<id du stockage>[/=<dossier distant encodé>] : le dossier encode la destination
+    /// (et le dossier distant choisi à la capture), ce qui survit à un redémarrage d'aria2.
     nonisolated static let directRoot: URL = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
         .appendingPathComponent("Rafale/direct")
     var directTargets: [CloudStorage] { storages }   // tout stockage peut servir de destination directe
 
-    func directDir(_ s: CloudStorage) -> String {
-        let d = Self.directRoot.appendingPathComponent(s.id.uuidString)
+    func directDir(_ s: CloudStorage, folder: String? = nil) -> String {
+        var d = Self.directRoot.appendingPathComponent(s.id.uuidString)
+        if let f = folder.map(CloudStorage.cleanFolder), f != CloudStorage.cleanFolder(s.folder),
+           let enc = f.addingPercentEncoding(withAllowedCharacters: .alphanumerics) {
+            d = d.appendingPathComponent("=" + enc)
+        }
         try? FileManager.default.createDirectory(at: d, withIntermediateDirectories: true)
         return d.path
     }
-    /// Stockage de destination si le fichier a été téléchargé dans le dossier tampon.
+    /// Stockage de destination si le fichier a été téléchargé dans le dossier tampon (avec le dossier distant choisi).
     func directStorage(for path: String) -> CloudStorage? {
         let root = Self.directRoot.path + "/"
-        guard path.hasPrefix(root), let id = UUID(uuidString: String(path.dropFirst(root.count).prefix(36))) else { return nil }
-        return storage(id)
+        guard path.hasPrefix(root) else { return nil }
+        let parts = path.dropFirst(root.count).split(separator: "/", maxSplits: 2)
+        guard let first = parts.first, let id = UUID(uuidString: String(first)), var s = storage(id) else { return nil }
+        // ponytail: SSH garde le chemin absolu/relatif du stockage (« / » initial du dossier enregistré)
+        if parts.count > 2, parts[1].hasPrefix("="), let f = String(parts[1].dropFirst()).removingPercentEncoding { s.folder = f }
+        return s
     }
 
     func upload(_ f: Finished, to s: CloudStorage, deleteLocal: Bool = false) {

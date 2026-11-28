@@ -30,7 +30,7 @@ class Engine(private val task: Task, private val onChange: () -> Unit) {
         onChange()
         val file = File(task.partPath)
         file.parentFile?.mkdirs()
-        val target = Cloud.storage(task.dest)
+        val target = Cloud.target(task)
         if (task.directKey == null) {
             // fichier partiel supprimé entre-temps : la progression enregistrée ne vaut plus rien
             if (!file.exists()) synchronized(task.segments) { task.segments.clear() }

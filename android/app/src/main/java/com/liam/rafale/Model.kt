@@ -27,6 +27,7 @@ class Task(
     val createdAt: Long = System.currentTimeMillis(),
     val kind: String = "http",              // "http" | "torrent"
     val dest: String? = null,               // id du stockage cible (téléchargement « directement dans le stockage »)
+    val folder: String? = null,             // dossier distant choisi pour ce téléchargement (null = celui du stockage)
 ) {
     @Volatile var torrentDone: Long = 0     // octets reçus (torrent)
     @Volatile var peers = 0
@@ -59,7 +60,7 @@ class Task(
     fun toJson(): JSONObject = JSONObject()
         .put("id", id).put("url", url).put("name", name).put("dir", dir)
         .put("referrer", referrer).put("cookies", cookies).put("ua", userAgent)
-        .put("connections", connections).put("createdAt", createdAt).put("kind", kind).put("dest", dest).put("torrentDone", torrentDone)
+        .put("connections", connections).put("createdAt", createdAt).put("kind", kind).put("dest", dest).put("folder", folder).put("torrentDone", torrentDone)
         .put("uploaded", uploaded).put("sequential", sequential).put("skipFiles", JSONArray(skipFiles.toList()))
         .put("total", total).put("status", status.name).put("error", error)
         .put("resumable", resumable).put("finishedAt", finishedAt)
@@ -73,6 +74,7 @@ class Task(
             o.optString("referrer").ifEmpty { null }, o.optString("cookies").ifEmpty { null },
             o.optString("ua").ifEmpty { null }, o.optInt("connections", 8), o.optLong("createdAt"),
             o.optString("kind", "http"), o.optString("dest").ifEmpty { null },
+            if (o.has("folder")) o.getString("folder") else null,   // "" = racine du stockage
         ).apply {
             torrentDone = o.optLong("torrentDone")
             uploaded = o.optLong("uploaded")

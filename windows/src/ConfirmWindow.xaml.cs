@@ -64,7 +64,13 @@ public partial class ConfirmWindow : Window
         Meta.Text = string.Join("  ·  ", p);
     }
 
-    void Dest_Changed(object s, RoutedEventArgs e) => FolderRow.Visibility = Destinations.Selected(Dest) == null ? Visibility.Visible : Visibility.Collapsed;
+    void Dest_Changed(object s, RoutedEventArgs e)
+    {
+        var t = Destinations.Selected(Dest);
+        FolderRow.Visibility = t == null ? Visibility.Visible : Visibility.Collapsed;
+        RemoteRow.Visibility = t != null ? Visibility.Visible : Visibility.Collapsed;
+        RemoteBox.Text = t?.Folder ?? "";     // pré-rempli avec le dossier du stockage
+    }
 
     void ChangeDir_Click(object s, RoutedEventArgs e)
     {
@@ -81,6 +87,7 @@ public partial class ConfirmWindow : Window
         req.Ask = null;
         req.Paused = paused;
         req.Storage = Destinations.Selected(Dest)?.Id.ToString();
+        if (req.Storage != null) req.RemoteFolder = RemoteBox.Text;   // ignoré s'il ne change rien (Store.BufferDir)
         Close();
         await Store.Shared.Add(req);
     }

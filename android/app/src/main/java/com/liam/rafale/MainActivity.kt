@@ -832,7 +832,18 @@ private fun SettingsSheet(s: Settings, onDismiss: () -> Unit) {
                 Switch(s.organize, { Downloads.updateSettings(s.copy(organize = it)) },
                     colors = SwitchDefaults.colors(checkedTrackColor = C.accentA))
             }
-            Text(stringResource(R.string.set_location_hint), color = C.faint, fontSize = 12.sp)
+            val pickDir = rememberFolderPicker { Downloads.updateSettings(Downloads.settings.value.copy(downloadDir = it)) }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f).clickable(onClick = pickDir)) {
+                    Text(stringResource(R.string.set_download_dir), fontSize = 14.sp)
+                    Text(s.downloadDir.takeIf { it.isNotBlank() }?.let(::shortPath) ?: stringResource(R.string.downloads_folder),
+                        color = C.muted, fontSize = 12.sp)
+                }
+                if (s.downloadDir.isNotBlank()) TextButton({ Downloads.updateSettings(s.copy(downloadDir = "")) }) {
+                    Text(stringResource(R.string.folder_reset), color = C.accentA)
+                }
+                IconButton(pickDir) { Icon(Icons.Rounded.Folder, stringResource(R.string.folder_other), tint = C.accentA) }
+            }
             Toggle(stringResource(R.string.set_delete_ask), stringResource(R.string.set_delete_ask_hint), s.deleteAsk) {
                 Downloads.updateSettings(s.copy(deleteAsk = it))
             }

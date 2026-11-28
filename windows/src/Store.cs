@@ -149,7 +149,7 @@ sealed class Store
         var target = Guid.TryParse(r.Storage, out var sid) ? Cloud.Shared.Storage(sid) : null;
         var opts = new Dictionary<string, object>
         {
-            ["dir"] = target != null ? Path.Combine(BufferRoot, Guid.NewGuid().ToString("N")[..8]) : r.Dir ?? Settings.DefaultDir,
+            ["dir"] = target != null ? BufferDir(target, r.RemoteFolder) : r.Dir ?? Settings.DefaultDir,
             ["split"] = $"{n}",
             ["max-connection-per-server"] = $"{n}",
         };
@@ -173,6 +173,22 @@ sealed class Store
         catch (Exception e) { Notify(L10n.T(torrentFile ? "Torrent illisible" : "Ajout impossible"), e.Message); }
         await Poll();
         return id;
+    }
+
+    /// Tampon : BufferRoot\<aléa>[\=<dossier distant encodé>] ; le dossier distant choisi survit ainsi au redémarrage (comme la session aria2).
+    static string BufferDir(CloudStorage s, string? folder)
+    {
+        var d = Path.Combine(BufferRoot, Guid.NewGuid().ToString("N")[..8]);
+        if (folder != null && CloudStorage.CleanFolder(folder) is var f && f != CloudStorage.CleanFolder(s.Folder))
+            d = Path.Combine(d, "=" + Uri.EscapeDataString(f).Replace(".", "%2E"));   // un « . » final serait retiré par Windows
+        return d;
+    }
+
+    /// Dossier distant encodé dans le chemin du tampon (null = celui du stockage).
+    public static string? BufferFolder(string path)
+    {
+        var parts = Path.GetRelativePath(BufferRoot, path).Split('\\', '/');
+        return parts.Length > 2 && parts[1].StartsWith('=') ? Uri.UnescapeDataString(parts[1][1..]) : null;
     }
 
     /// Les noms venant du navigateur peuvent contenir des caractères interdits sous Windows.
@@ -380,7 +396,7 @@ sealed class Store
             // téléchargé dans le tampon : envoi puis suppression locale (le fichier reste si l'envoi échoue, pour réessayer)
             History.Insert(0, new Finished { Name = Path.GetFileName(j.Path), Url = j.Url, Path = j.Path, Size = j.Total, Remote = target.DisplayName });
             SaveHistory();
-            Cloud.Shared.Upload(j.Path, Path.GetFileName(j.Path), target, deleteLocal: true);
+            Cloud.Shared.Upload(j.Path, Path.GetFileName(j.Path), target, deleteLocal: true, folder: BufferFolder(j.Path));
             return;
         }
         var path = Organize(j.Path);

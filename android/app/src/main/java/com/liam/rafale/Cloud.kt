@@ -160,6 +160,8 @@ object Cloud {
     val activeCount get() = synchronized(list) { list.count { it.state == UState.UPLOADING || it.state == UState.QUEUED } }
 
     fun storage(id: String?) = _storages.value.firstOrNull { it.id == id }
+    /** Stockage cible du téléchargement, avec le dossier distant choisi à la capture s'il y en a un. */
+    fun target(t: Task) = storage(t.dest)?.let { s -> t.folder?.let { s.copy(folder = it) } ?: s }
     val directTargets get() = _storages.value
 
     // MARK: stockages

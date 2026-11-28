@@ -23,6 +23,20 @@ class CloudTest {
         assertTrue(pre, pre.endsWith("X-Amz-Signature=aeeed9bbccd4d02ee5c0109b86d86835f995330da4c265957d157751f604d404"))
     }
 
+    @Test fun folders() {
+        assertEquals("a/b", cleanFolder(" /a//./../b/ ").removePrefix("/"))
+        assertEquals("/srv/up", cleanFolder("/srv/..//up/"))
+        assertEquals("x/y", cleanFolder("x\\..\\y"))
+        assertEquals("", cleanFolder(" .. "))
+        assertEquals("/", cleanFolder("/"))
+        assertEquals("/srv/up/f.zip", Storage(kind = Kind.SFTP, folder = "/x").copy(folder = cleanFolder("/srv/up/")).key("f.zip"))
+        assertEquals("/storage/emulated/0/Download/Films", treePath("com.android.externalstorage.documents", "primary:Download/Films"))
+        assertEquals("/storage/emulated/0", treePath("com.android.externalstorage.documents", "primary:"))
+        assertEquals("/storage/1A2B-3C4D/Vidéos", treePath("com.android.externalstorage.documents", "1A2B-3C4D:Vidéos"))
+        assertEquals("/storage/emulated/0/Download/x", treePath("com.android.providers.downloads.documents", "raw:/storage/emulated/0/Download/x"))
+        assertEquals(null, treePath("com.google.android.apps.docs.storage", "acc=1;doc=2"))
+    }
+
     @Test fun keys() {
         assertEquals("a b/f.zip", Storage(folder = "/a b/").key("f.zip"))
         assertEquals("/srv/up/f.zip", Storage(kind = Kind.SFTP, folder = "/srv/up/").key("f.zip"))

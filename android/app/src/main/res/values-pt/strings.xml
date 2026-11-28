@@ -109,7 +109,7 @@
     <string name="set_speed_limit">Limite de velocidade</string>
     <string name="limit_none">Nenhum</string>
     <string name="set_organize">Organizar por tipo</string>
-    <string name="set_organize_hint">Vídeos, Música, Arquivos compactados… dentro de Downloads/Rafale</string>
+    <string name="set_organize_hint">Vídeos, Música, Arquivos compactados… dentro da pasta de download</string>
     <string name="set_location_hint">Os arquivos são salvos em Downloads/Rafale.</string>
     <string name="set_torrents">Torrents</string>
     <string name="set_seed_after">Compartilhar depois do download</string>
@@ -325,4 +325,11 @@
     <string name="cloud_chunk_ok">Envio por partes: %s</string>
     <string name="cloud_chunk_none">Envio por partes: não suportado, cópia completa</string>
     <string name="err_space_need">Espaço insuficiente: são precisos %1$s livres (%2$s disponíveis)</string>
+    <string name="folder_other">Outra pasta…</string>
+    <string name="folder_unsupported">Este local não é uma pasta do telefone nem do cartão SD: escolha outra.</string>
+    <string name="folder_need_access">O Rafale precisa de acesso a todos os arquivos para gravar nesta pasta.</string>
+    <string name="folder_not_writable">Não é possível gravar nesta pasta.</string>
+    <string name="remote_folder">Pasta no armazenamento</string>
+    <string name="set_download_dir">Pasta de download</string>
+    <string name="folder_reset">Padrão</string>
 </resources>

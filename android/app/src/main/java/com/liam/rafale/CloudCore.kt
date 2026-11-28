@@ -88,6 +88,12 @@ data class Storage(
         mode == Mode.AUTO && (autoCategories.isEmpty() || Category.of(fileName).name in autoCategories)
 }
 
+/** Dossier distant saisi : sans « . » ni « .. » ni slashes en trop ; garde le « / » initial (chemin absolu FTP/SSH). */
+fun cleanFolder(raw: String): String {
+    val parts = raw.trim().split('/', '\\').map { it.trim() }.filter { it.isNotEmpty() && it != "." && it != ".." }
+    return (if (raw.trim().startsWith("/")) "/" else "") + parts.joinToString("/")
+}
+
 enum class Reason { AUTH, DENIED, NOT_FOUND, HTTP, BAD_CONFIG, BAD_RESPONSE, HOST_KEY_CHANGED }
 
 /** Erreur de stockage ; le texte affiché est localisé côté Android à partir de [reason]. */

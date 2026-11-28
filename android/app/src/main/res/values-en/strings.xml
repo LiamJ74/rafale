@@ -104,7 +104,7 @@
     <string name="set_speed_limit">Speed limit</string>
     <string name="limit_none">None</string>
     <string name="set_organize">Sort by type</string>
-    <string name="set_organize_hint">Videos, Music, Archives… inside Downloads/Rafale</string>
+    <string name="set_organize_hint">Videos, Music, Archives… inside the download folder</string>
     <string name="set_location_hint">Files are saved to Downloads/Rafale.</string>
     <string name="set_torrents">Torrents</string>
     <string name="set_seed_after">Seed after downloading</string>
@@ -317,4 +317,11 @@
     <string name="cloud_chunk_ok">Chunked upload: %s</string>
     <string name="cloud_chunk_none">Chunked upload: not supported, full copy</string>
     <string name="err_space_need">Not enough space: %1$s free needed (%2$s available)</string>
+    <string name="folder_other">Other folder…</string>
+    <string name="folder_unsupported">This location isn’t a folder on the phone or SD card: pick another one.</string>
+    <string name="folder_need_access">Rafale needs All files access to write to this folder.</string>
+    <string name="folder_not_writable">Can’t write to this folder.</string>
+    <string name="remote_folder">Folder in storage</string>
+    <string name="set_download_dir">Download folder</string>
+    <string name="folder_reset">Default</string>
 </resources>

@@ -65,10 +65,19 @@ public sealed class CloudStorage
     };
 
     /// Clé distante d'un fichier : dossier/préfixe + nom.
-    public string Key(string name)
+    public string Key(string name) => Key(Folder, name);
+    public static string Key(string folder, string name)
     {
-        var f = Folder.Trim().Trim('/', ' ', '\\').Replace('\\', '/');
+        var f = folder.Trim().Trim('/', ' ', '\\').Replace('\\', '/');
         return f == "" ? name : f + "/" + name;
+    }
+
+    /// Dossier distant saisi : sans « . » ni « .. » ni slashes en trop ; garde le « / » initial (chemin absolu FTP/SSH).
+    public static string CleanFolder(string raw)
+    {
+        var t = raw.Trim();
+        var parts = t.Split('/', '\\').Select(p => p.Trim()).Where(p => p is not ("" or "." or ".."));
+        return (t.StartsWith('/') ? "/" : "") + string.Join("/", parts);
     }
 
     public bool Accepts(string fileName) =>
@@ -551,11 +560,11 @@ sealed class Cloud
         foreach (var s in Storages.Where(s => s.Accepts(f.Name))) Upload(f.Path, f.Name, s, s.DeleteLocal);
     }
 
-    public void Upload(string path, string name, CloudStorage s, bool deleteLocal = false)
+    public void Upload(string path, string name, CloudStorage s, bool deleteLocal = false, string? folder = null)
     {
         long size = 0;
         try { size = new FileInfo(path).Length; } catch { }
-        var u = new CloudUpload { Name = name, LocalPath = path, StorageId = s.Id, Key = s.Key(name), Size = size, DeleteLocalAfter = deleteLocal };
+        var u = new CloudUpload { Name = name, LocalPath = path, StorageId = s.Id, Key = CloudStorage.Key(folder ?? s.Folder, name), Size = size, DeleteLocalAfter = deleteLocal };
         Uploads.Insert(0, u);
         Run(u);
     }

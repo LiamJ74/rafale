@@ -2,6 +2,11 @@ package com.liam.rafale
 
 import android.content.Intent
 import android.os.Bundle
+import android.os.Environment
+import android.provider.DocumentsContract
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
@@ -21,6 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.text.TextStyle
@@ -51,10 +57,7 @@ class CaptureActivity : ComponentActivity() {
                 if (current != null) {
                     key(current) {
                         CaptureCard(current, waiting = queue.size - 1,
-                            onAll = { paused, dest ->
-                                queue.forEach { Downloads.add(it.url, it.name, it.referrer, it.cookies, it.userAgent, paused, dest = dest) }
-                                queue.clear(); finish()
-                            },
+                            onAll = { launch -> queue.forEach(launch); queue.clear(); finish() },
                             close = { queue.remove(current); if (queue.isEmpty()) finish() })
                     }
                 }
@@ -112,9 +115,11 @@ class CaptureActivity : ComponentActivity() {
 }
 
 @Composable
-private fun CaptureCard(c: Capture, waiting: Int, onAll: (paused: Boolean, dest: String?) -> Unit, close: () -> Unit) {
+private fun CaptureCard(c: Capture, waiting: Int, onAll: (launch: (Capture) -> Unit) -> Unit, close: () -> Unit) {
     var name by remember { mutableStateOf(c.name) }
     var dest by remember { mutableStateOf<String?>(null) }
+    var dir by remember { mutableStateOf<String?>(null) }      // dossier local choisi (null = dossier par défaut)
+    val pick = rememberFolderPicker { dir = it; dest = null }
     val storages by Cloud.storages.collectAsState()
     val targets = storages   // tout stockage peut servir de destination directe
     var destMenu by remember { mutableStateOf(false) }
@@ -124,10 +129,18 @@ private fun CaptureCard(c: Capture, waiting: Int, onAll: (paused: Boolean, dest:
     val meta = listOfNotNull(stringResource(cat.titleRes), c.size.takeIf { it > 0 }?.let(::fmtBytes), host).joinToString("  ·  ")
     val settings by Downloads.settings.collectAsState()
 
+    val target = targets.firstOrNull { it.id == dest }
+    var folder by remember(dest) { mutableStateOf(target?.folder ?: "") }
+    // dossier distant : transmis seulement s'il diffère de celui du stockage
+    val folderArg = target?.let { cleanFolder(folder).takeIf { f -> f != cleanFolder(it.folder) } }
+    fun addOne(x: Capture, xName: String, paused: Boolean) =
+        Downloads.add(x.url, xName, x.referrer, x.cookies, x.userAgent, paused, dest = dest, dir = dir, folder = folderArg)
+
     fun start(paused: Boolean) {
-        Downloads.add(c.url, name, c.referrer, c.cookies, c.userAgent, paused, dest = dest)
+        addOne(c, name, paused)
         close()
     }
+    val defaultLabel = settings.downloadDir.takeIf { it.isNotBlank() }?.let(::shortPath) ?: stringResource(R.string.downloads_folder)
 
     // clic hors de la carte = annuler
     Box(Modifier.fillMaxSize().clickable(MutableInteractionSource(), null, onClick = close).imePadding(),
@@ -169,38 +182,52 @@ private fun CaptureCard(c: Capture, waiting: Int, onAll: (paused: Boolean, dest:
                         Text(meta, color = C.muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
-                // destination : Téléchargements/Rafale ou un stockage « télécharger directement »
-                val target = targets.firstOrNull { it.id == dest }
+                // destination : dossier par défaut, récents, autre dossier, ou un stockage « télécharger directement »
                 Box {
                     Row(
                         Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(C.well)
                             .border(1.dp, if (target != null) C.info.copy(alpha = 0.4f) else C.stroke, RoundedCornerShape(12.dp))
-                            .then(if (targets.isNotEmpty()) Modifier.clickable { destMenu = true } else Modifier).padding(12.dp),
+                            .clickable { destMenu = true }.padding(12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Icon(if (target != null) Icons.Rounded.CloudUpload else Icons.Rounded.Folder, null,
                             tint = if (target != null) C.info else C.accentA, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(8.dp))
-                        Text(target?.let { stringResource(R.string.dest_storage, it.displayName) } ?: stringResource(R.string.downloads_folder),
+                        Text(target?.let { stringResource(R.string.dest_storage, it.displayName) } ?: dir?.let(::shortPath) ?: defaultLabel,
                             fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                        if (targets.isNotEmpty()) Icon(Icons.Rounded.ExpandMore, null, tint = C.muted, modifier = Modifier.size(16.dp))
+                        Icon(Icons.Rounded.ExpandMore, null, tint = C.muted, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.weight(1f))
                         Text(pluralStringResource(R.plurals.connections, settings.connections, settings.connections), color = C.faint, fontSize = 12.sp)
                     }
                     DropdownMenu(destMenu, { destMenu = false }) {
-                        DropdownMenuItem({ Text(stringResource(R.string.downloads_folder)) }, { dest = null; destMenu = false },
+                        DropdownMenuItem({ Text(defaultLabel) }, { dest = null; dir = null; destMenu = false },
                             leadingIcon = { Icon(Icons.Rounded.Folder, null, tint = C.accentA) })
+                        settings.recentDirs.filter { it != Downloads.baseDir }.forEach { p ->
+                            DropdownMenuItem({ Text(shortPath(p), maxLines = 1, overflow = TextOverflow.Ellipsis) }, { dest = null; dir = p; destMenu = false },
+                                leadingIcon = { Icon(Icons.Rounded.History, null, tint = C.accentA) })
+                        }
+                        DropdownMenuItem({ Text(stringResource(R.string.folder_other)) }, { destMenu = false; pick() },
+                            leadingIcon = { Icon(Icons.Rounded.CreateNewFolder, null, tint = C.accentA) })
                         targets.forEach { s ->
                             DropdownMenuItem({ Text(s.displayName) }, { dest = s.id; destMenu = false },
                                 leadingIcon = { Icon(s.kind.icon, null, tint = C.info) })
                         }
                     }
                 }
+                // stockage : dossier distant modifiable pour ce téléchargement
+                if (target != null) Column {
+                    Text(stringResource(R.string.remote_folder), color = C.muted, fontSize = 12.sp)
+                    Spacer(Modifier.height(6.dp))
+                    BasicTextField(folder, { folder = it }, singleLine = true,
+                        textStyle = TextStyle(color = C.text, fontSize = 13.sp), cursorBrush = SolidColor(C.accentA),
+                        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(C.well)
+                            .border(1.dp, C.stroke, RoundedCornerShape(12.dp)).padding(12.dp))
+                }
             }
             HorizontalDivider(color = C.stroke)
             if (waiting > 0) {
                 Text(stringResource(R.string.capture_download_all, waiting + 1), color = C.accentA, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.padding(start = 20.dp, top = 14.dp).clickable { onAll(false, dest) })
+                    modifier = Modifier.padding(start = 20.dp, top = 14.dp).clickable { onAll { addOne(it, it.name, false) } })
             }
             Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 SecondaryButton(stringResource(R.string.action_later), modifier = Modifier.weight(1f)) { start(paused = true) }
@@ -208,4 +235,23 @@ private fun CaptureCard(c: Capture, waiting: Int, onAll: (paused: Boolean, dest:
             }
         }
     }
+}
+
+/** Sélecteur de dossier du système → chemin réel où l'app peut écrire (mémorisé dans les récents), sinon message. */
+@Composable
+fun rememberFolderPicker(onPicked: (String) -> Unit): () -> Unit {
+    val ctx = LocalContext.current
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        val path = runCatching { treePath(uri.authority, DocumentsContract.getTreeDocumentId(uri)) }.getOrNull()
+        val err = when {
+            path == null -> R.string.folder_unsupported
+            !Downloads.writable(path) ->
+                if (Environment.isExternalStorageManager()) R.string.folder_not_writable else R.string.folder_need_access
+            else -> null
+        }
+        if (err != null) Toast.makeText(ctx, ctx.getString(err), Toast.LENGTH_LONG).show()
+        else { Downloads.rememberDir(path!!); onPicked(path) }
+    }
+    return { runCatching { launcher.launch(null) } }
 }

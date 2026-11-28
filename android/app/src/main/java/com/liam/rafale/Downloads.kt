@@ -54,6 +54,9 @@ data class Settings(
     val theme: String = "auto",
     // captures (navigateur, partage, magnet, .torrent) : fenêtre de confirmation, sinon départ direct
     val askBeforeDownload: Boolean = true,
+    // dossier local par défaut ("" = Téléchargements/Rafale) et 3 derniers dossiers choisis
+    val downloadDir: String = "",
+    val recentDirs: List<String> = emptyList(),
 ) {
     fun toJson() = JSONObject().put("maxConcurrent", maxConcurrent).put("connections", connections)
         .put("speedLimitKBs", speedLimitKBs).put("organize", organize)
@@ -61,7 +64,7 @@ data class Settings(
         .put("listenPort", listenPort).put("dht", dht).put("lsd", lsd).put("utp", utp).put("encryption", encryption)
         .put("maxPeers", maxPeers).put("extraTrackers", extraTrackers).put("sequentialDefault", sequentialDefault)
         .put("deleteAsk", deleteAsk).put("deleteFiles", deleteFiles).put("theme", theme)
-        .put("askBeforeDownload", askBeforeDownload)
+        .put("askBeforeDownload", askBeforeDownload).put("downloadDir", downloadDir).put("recentDirs", JSONArray(recentDirs))
     companion object {
         fun from(o: JSONObject) = Settings(o.optInt("maxConcurrent", 3), o.optInt("connections", 8),
             o.optInt("speedLimitKBs", 0), o.optBoolean("organize", false),
@@ -69,7 +72,8 @@ data class Settings(
             o.optInt("listenPort", 0), o.optBoolean("dht", true), o.optBoolean("lsd", true), o.optBoolean("utp", true),
             o.optInt("encryption", 1), o.optInt("maxPeers", 200), o.optBoolean("extraTrackers", true),
             o.optBoolean("sequentialDefault", false), o.optBoolean("deleteAsk", true), o.optBoolean("deleteFiles", false),
-            o.optString("theme", "auto"), o.optBoolean("askBeforeDownload", true))
+            o.optString("theme", "auto"), o.optBoolean("askBeforeDownload", true), o.optString("downloadDir"),
+            o.optJSONArray("recentDirs")?.let { a -> (0 until a.length()).map { a.getString(it) } } ?: emptyList())
     }
 }
 
@@ -92,8 +96,11 @@ object Downloads {
     private val _settings = MutableStateFlow(Settings())
     val settings: StateFlow<Settings> = _settings
 
+    /** Dossier par défaut choisi dans les réglages, sinon Téléchargements/Rafale. */
     val baseDir: String
-        get() = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "Rafale").path
+        get() = _settings.value.downloadDir.ifBlank {
+            File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "Rafale").path
+        }
 
     private val stateFile get() = File(app.filesDir, "downloads.json")
     private val settingsFile get() = File(app.filesDir, "settings.json")
@@ -126,10 +133,11 @@ object Downloads {
 
     /** Renvoie l'id du téléchargement créé, null si refusé ou déjà en cours. */
     fun add(url: String, name: String?, referrer: String? = null, cookies: String? = null,
-            userAgent: String? = null, paused: Boolean = false, connections: Int? = null, dest: String? = null): String? {
+            userAgent: String? = null, paused: Boolean = false, connections: Int? = null, dest: String? = null,
+            dir: String? = null, folder: String? = null): String? {
         val clean = url.trim()
         if (clean.startsWith("magnet:") || (clean.startsWith("/") && clean.endsWith(".torrent"))) {
-            return addTorrent(clean, name, paused, dest)
+            return addTorrent(clean, name, paused, dest, dir, folder)
         }
         if (!clean.startsWith("http://") && !clean.startsWith("https://")) return null
         synchronized(tasks) {
@@ -139,8 +147,8 @@ object Downloads {
         val guessed = name?.takeIf { it.isNotBlank() }
             ?: runCatching { java.net.URLDecoder.decode(clean.substringBefore('?').substringAfterLast('/'), "UTF-8") }.getOrNull()
             ?: ""
-        val t = Task(UUID.randomUUID().toString(), clean, guessed.ifBlank { "download" }, dirFor(dest),
-            referrer, cookies, userAgent, connections ?: _settings.value.connections, dest = dest)
+        val t = Task(UUID.randomUUID().toString(), clean, guessed.ifBlank { "download" }, dirFor(dest, dir),
+            referrer, cookies, userAgent, connections ?: _settings.value.connections, dest = dest, folder = folder?.let(::cleanFolder))
         t.status = if (paused) Status.PAUSED else Status.QUEUED
         synchronized(tasks) { tasks.add(0, t) }
         ensureService()
@@ -149,7 +157,8 @@ object Downloads {
     }
 
     /** Lien magnet ou chemin d'un fichier .torrent local. */
-    fun addTorrent(source: String, name: String? = null, paused: Boolean = false, dest: String? = null): String? {
+    fun addTorrent(source: String, name: String? = null, paused: Boolean = false, dest: String? = null,
+                   dir: String? = null, folder: String? = null): String? {
         synchronized(tasks) {
             if (tasks.any { it.url == source && it.status != Status.DONE }) return null
         }
@@ -157,7 +166,7 @@ object Downloads {
             Regex("[?&]dn=([^&]+)").find(source)?.groupValues?.get(1)?.let { java.net.URLDecoder.decode(it, "UTF-8") }
         else null
         val t = Task(UUID.randomUUID().toString(), source, name?.takeIf { it.isNotBlank() } ?: dn ?: "",
-            dirFor(dest), kind = "torrent", dest = dest).also { it.sequential = _settings.value.sequentialDefault }
+            dirFor(dest, dir), kind = "torrent", dest = dest, folder = folder?.let(::cleanFolder)).also { it.sequential = _settings.value.sequentialDefault }
         t.status = if (paused) Status.PAUSED else Status.QUEUED
         synchronized(tasks) { tasks.add(0, t) }
         ensureService()
@@ -165,9 +174,21 @@ object Downloads {
         return t.id
     }
 
-    /** Destination « stockage » : téléchargement dans le tampon privé de l'app, envoyé puis supprimé. */
-    private fun dirFor(dest: String?) =
-        if (dest != null && Cloud.storage(dest) != null) Cloud.bufferDir.path else baseDir
+    /** Destination « stockage » : téléchargement dans le tampon privé de l'app, envoyé puis supprimé ; sinon [dir] ou le dossier par défaut. */
+    private fun dirFor(dest: String?, dir: String? = null) =
+        if (dest != null && Cloud.storage(dest) != null) Cloud.bufferDir.path else dir ?: baseDir
+
+    /** Le dossier existe (ou se crée) et l'app peut y créer un fichier. */
+    fun writable(path: String): Boolean = runCatching {
+        val d = File(path).apply { mkdirs() }
+        File(d, ".rafale-${System.nanoTime()}").let { it.createNewFile().also { _ -> it.delete() } }
+    }.getOrDefault(false)
+
+    /** Mémorise un dossier choisi (3 derniers, le plus récent d'abord). */
+    fun rememberDir(path: String) {
+        val s = _settings.value
+        updateSettings(s.copy(recentDirs = (listOf(path) + s.recentDirs.filter { it != path }).take(3)))
+    }
 
     fun pause(id: String) {
         val t = find(id) ?: return
@@ -260,7 +281,7 @@ object Downloads {
 
     private fun finished(t: Task) {
         record(t)
-        val s = Cloud.storage(t.dest)
+        val s = Cloud.target(t)
         if (s != null) {
             if (t.directKey != null) Cloud.directDone(t, s) else Cloud.enqueue(t.path, t.name, s, deleteLocal = true, taskId = t.id)
             return
@@ -378,3 +399,22 @@ data class Finished(val name: String, val size: Long, val date: Long) {
     fun toJson(): JSONObject = JSONObject().put("n", name).put("s", size).put("d", date)
     companion object { fun from(o: JSONObject) = Finished(o.getString("n"), o.optLong("s"), o.optLong("d")) }
 }
+
+/** Dossier choisi dans le sélecteur système (identifiant d'arbre) → chemin de fichier ; null si ce n'est ni le téléphone ni une carte SD. */
+fun treePath(authority: String?, docId: String): String? {
+    if (authority == "com.android.providers.downloads.documents")
+        return if (docId.startsWith("raw:")) docId.removePrefix("raw:") else if (docId == "downloads") "/storage/emulated/0/Download" else null
+    if (authority != "com.android.externalstorage.documents") return null
+    val vol = docId.substringBefore(':', "")
+    val rel = docId.substringAfter(':', "").trim('/')
+    val root = when (vol) {
+        "" -> return null
+        "primary" -> "/storage/emulated/0"
+        "home" -> "/storage/emulated/0/Documents"
+        else -> "/storage/$vol"
+    }
+    return if (rel.isEmpty()) root else "$root/$rel"
+}
+
+/** Chemin affiché : sans le préfixe du stockage interne. */
+fun shortPath(p: String) = p.removePrefix("/storage/emulated/0/").removePrefix("/storage/")

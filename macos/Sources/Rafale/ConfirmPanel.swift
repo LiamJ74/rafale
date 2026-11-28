@@ -41,6 +41,7 @@ struct ConfirmView: View {
     @State private var name = ""
     @State private var dir = ""
     @State private var dest = ""          // "" = dossier local, sinon id d'un stockage direct
+    @State private var folder = ""        // dossier distant (pré-rempli avec celui du stockage)
     @ObservedObject private var cloud = Cloud.shared
 
     private var ext: String { (name as NSString).pathExtension.uppercased() }
@@ -83,8 +84,9 @@ struct ConfirmView: View {
                         FieldBox {
                             HStack(spacing: 8) {
                                 Image(systemName: s.kind.icon).font(.system(size: 11)).foregroundStyle(Theme.info)
-                                Text("→ \(s.displayName) · \(s.key(for: name))").font(.system(size: 12)).lineLimit(1).truncationMode(.middle)
-                                Spacer(minLength: 0)
+                                Text("\(s.displayName) ·").font(.system(size: 12)).lineLimit(1).fixedSize()
+                                TextField("Dossier dans le stockage", text: $folder).textFieldStyle(.plain)
+                                    .font(.system(size: 12)).help("Dossier dans le stockage")
                             }
                         }
                     } else {
@@ -117,9 +119,11 @@ struct ConfirmView: View {
         .background(Backdrop())
         .foregroundStyle(Theme.text)
         .onExitCommand { close() }
+        .onChange(of: dest) { folder = cloud.storage(UUID(uuidString: dest) ?? UUID())?.folder ?? "" }
         .onAppear {
             dir = store.settings.defaultDir
             dest = cloud.directTargets.contains { $0.id.uuidString == store.settings.defaultStorage } ? store.settings.defaultStorage : ""
+            folder = cloud.storage(UUID(uuidString: dest) ?? UUID())?.folder ?? ""
             name = req.filename.flatMap { $0.isEmpty ? nil : $0 }
                 ?? URL(string: req.url)?.lastPathComponent.removingPercentEncoding ?? ""
         }
@@ -130,6 +134,7 @@ struct ConfirmView: View {
         r.filename = name.isEmpty ? nil : name
         r.dir = dir
         r.storage = dest
+        if !dest.isEmpty { r.remoteFolder = folder }   // ignoré s'il ne change rien (Cloud.directDir)
         r.ask = nil
         r.paused = paused
         Task { await store.add(r) }
