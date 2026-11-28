@@ -197,10 +197,9 @@ private fun CaptureCard(c: Capture, waiting: Int, onAll: (launch: (Capture) -> U
                             tint = if (target != null) C.info else C.accentA, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(8.dp))
                         Text(target?.let { stringResource(R.string.dest_storage, it.displayName) } ?: dir?.let(::shortPath) ?: defaultLabel,
-                            fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                        Icon(Icons.Rounded.ExpandMore, null, tint = C.muted, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.weight(1f))
-                        Text(pluralStringResource(R.plurals.connections, settings.connections, settings.connections), color = C.faint, fontSize = 12.sp)
+                            fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f))
+                        Icon(Icons.Rounded.ExpandMore, null, tint = C.muted, modifier = Modifier.size(18.dp))
                     }
                     DropdownMenu(destMenu, { destMenu = false }, Modifier.width(300.dp),
                         shape = RoundedCornerShape(18.dp), containerColor = C.surface,
