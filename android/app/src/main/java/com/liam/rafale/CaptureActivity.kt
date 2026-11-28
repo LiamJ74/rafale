@@ -127,9 +127,9 @@ private fun CaptureCard(c: Capture, waiting: Int, onAll: (paused: Boolean, dest:
         ) {
             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(7.dp).clip(CircleShape).background(C.cyan))
+                    Box(Modifier.size(7.dp).clip(CircleShape).background(C.info))
                     Spacer(Modifier.width(8.dp))
-                    Text(stringResource(R.string.capture_title), color = C.cyan, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.capture_title), color = C.info, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                     if (waiting > 0) {
                         Spacer(Modifier.width(8.dp))
                         Text(stringResource(R.string.capture_waiting, waiting), color = C.faint, fontSize = 12.sp)
@@ -144,7 +144,7 @@ private fun CaptureCard(c: Capture, waiting: Int, onAll: (paused: Boolean, dest:
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             BasicTextField(name, { name = it }, singleLine = true,
                                 textStyle = TextStyle(color = C.text, fontSize = 17.sp, fontWeight = FontWeight.Bold),
-                                cursorBrush = SolidColor(C.violet), modifier = Modifier.weight(1f, fill = false))
+                                cursorBrush = SolidColor(C.accentA), modifier = Modifier.weight(1f, fill = false))
                             if (ext.isNotEmpty()) {
                                 Spacer(Modifier.width(8.dp))
                                 Text(ext, color = cat.color, fontSize = 10.sp, fontWeight = FontWeight.Bold,
@@ -160,13 +160,13 @@ private fun CaptureCard(c: Capture, waiting: Int, onAll: (paused: Boolean, dest:
                 val target = targets.firstOrNull { it.id == dest }
                 Box {
                     Row(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color.Black.copy(alpha = 0.25f))
-                            .border(1.dp, if (target != null) C.cyan.copy(alpha = 0.4f) else C.stroke, RoundedCornerShape(12.dp))
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(C.well)
+                            .border(1.dp, if (target != null) C.info.copy(alpha = 0.4f) else C.stroke, RoundedCornerShape(12.dp))
                             .then(if (targets.isNotEmpty()) Modifier.clickable { destMenu = true } else Modifier).padding(12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Icon(if (target != null) Icons.Rounded.CloudUpload else Icons.Rounded.Folder, null,
-                            tint = if (target != null) C.cyan else C.violet, modifier = Modifier.size(16.dp))
+                            tint = if (target != null) C.info else C.accentA, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(8.dp))
                         Text(target?.let { stringResource(R.string.dest_storage, it.displayName) } ?: stringResource(R.string.downloads_folder),
                             fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
@@ -176,17 +176,17 @@ private fun CaptureCard(c: Capture, waiting: Int, onAll: (paused: Boolean, dest:
                     }
                     DropdownMenu(destMenu, { destMenu = false }) {
                         DropdownMenuItem({ Text(stringResource(R.string.downloads_folder)) }, { dest = null; destMenu = false },
-                            leadingIcon = { Icon(Icons.Rounded.Folder, null, tint = C.violet) })
+                            leadingIcon = { Icon(Icons.Rounded.Folder, null, tint = C.accentA) })
                         targets.forEach { s ->
                             DropdownMenuItem({ Text(s.displayName) }, { dest = s.id; destMenu = false },
-                                leadingIcon = { Icon(s.kind.icon, null, tint = C.cyan) })
+                                leadingIcon = { Icon(s.kind.icon, null, tint = C.info) })
                         }
                     }
                 }
             }
             HorizontalDivider(color = C.stroke)
             if (waiting > 0) {
-                Text(stringResource(R.string.capture_download_all, waiting + 1), color = C.violet, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+                Text(stringResource(R.string.capture_download_all, waiting + 1), color = C.accentA, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.padding(start = 20.dp, top = 14.dp).clickable { onAll(false, dest) })
             }
             Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {

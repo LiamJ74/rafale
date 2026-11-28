@@ -13,13 +13,17 @@ struct SettingsView: View {
             VStack(alignment: .leading, spacing: 18) {
                 HStack(spacing: 10) {
                     RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Theme.flow)
-                        .overlay(Image(systemName: "gearshape.fill").font(.system(size: 13, weight: .bold)).foregroundStyle(.white))
+                        .overlay(Image(systemName: "gearshape.fill").font(.system(size: 13, weight: .bold)).foregroundStyle(Theme.onAccent))
                         .frame(width: 30, height: 30)
                     Text("Réglages").font(.system(size: 22, weight: .bold))
                 }
                 .padding(.bottom, 2)
 
-                SettingsCard(title: "Téléchargements", icon: "arrow.down.circle.fill", tint: Theme.cyan) {
+                SettingsCard(title: "Apparence", icon: "paintpalette.fill", tint: Theme.accent) {
+                    ThemePicker(choice: $store.settings.theme)
+                }
+
+                SettingsCard(title: "Téléchargements", icon: "arrow.down.circle.fill", tint: Theme.info) {
                     SettingRow("Dossier par défaut", "\(store.settings.defaultDir.replacingOccurrences(of: NSHomeDirectory(), with: "~"))") {
                         Button("Changer…") {
                             if let d = chooseFolder(store.settings.defaultDir) { store.settings.defaultDir = d }
@@ -46,12 +50,12 @@ struct SettingsView: View {
                     }
                 }
 
-                SettingsCard(title: "Vitesse", icon: "gauge.with.dots.needle.67percent", tint: Theme.violet) {
+                SettingsCard(title: "Vitesse", icon: "gauge.with.dots.needle.67percent", tint: Theme.accent) {
                     SettingRow("Limiter la vitesse", "S'applique à tous les téléchargements en cours.") {
                         Toggle("", isOn: Binding(
                             get: { store.settings.speedLimitKBs != nil },
                             set: { store.settings.speedLimitKBs = $0 ? 2048 : nil }))
-                            .toggleStyle(.switch).tint(Theme.violet).labelsHidden()
+                            .toggleStyle(.switch).tint(Theme.accent).labelsHidden()
                     }
                     if let current = store.settings.speedLimitKBs {
                         VStack(alignment: .leading, spacing: 8) {
@@ -59,14 +63,14 @@ struct SettingsView: View {
                                 Text("Limite").font(.system(size: 13))
                                 Spacer()
                                 Text("\(fmtBytes(Int64(current) * 1024))/s")
-                                    .font(.system(size: 13, weight: .bold, design: .rounded)).foregroundStyle(Theme.cyan)
+                                    .font(.system(size: 13, weight: .bold, design: .rounded)).foregroundStyle(Theme.info)
                                     .monospacedDigit()
                             }
                             Slider(value: Binding(
                                 get: { Double(limits.firstIndex(where: { $0 >= current }) ?? limits.count - 1) },
                                 set: { store.settings.speedLimitKBs = limits[Int($0.rounded())] }),
                                    in: 0...Double(limits.count - 1), step: 1)
-                                .tint(Theme.violet)
+                                .tint(Theme.accent)
                             HStack {
                                 Text("256 Ko/s"); Spacer(); Text("100 Mo/s")
                             }
@@ -76,9 +80,9 @@ struct SettingsView: View {
                     }
                 }
 
-                SettingsCard(title: "Torrents", icon: "point.3.connected.trianglepath.dotted", tint: Theme.green) {
+                SettingsCard(title: "Torrents", icon: "point.3.connected.trianglepath.dotted", tint: Theme.success) {
                     SettingRow("Partager après le téléchargement", "Renvoie des données aux autres pairs jusqu'à la limite choisie.") {
-                        Toggle("", isOn: $store.settings.seedEnabled).toggleStyle(.switch).tint(Theme.violet).labelsHidden()
+                        Toggle("", isOn: $store.settings.seedEnabled).toggleStyle(.switch).tint(Theme.accent).labelsHidden()
                     }
                     if store.settings.seedEnabled {
                         SettingRow("Jusqu'au ratio", "0 = sans limite") {
@@ -102,16 +106,16 @@ struct SettingsView: View {
                         NumberField(value: $store.settings.listenPort, range: 1024...65535)
                     }
                     SettingRow("DHT", "Trouver des pairs sans tracker.") {
-                        Toggle("", isOn: $store.settings.dht).toggleStyle(.switch).tint(Theme.violet).labelsHidden()
+                        Toggle("", isOn: $store.settings.dht).toggleStyle(.switch).tint(Theme.accent).labelsHidden()
                     }
                     SettingRow("Découverte locale (LPD)") {
-                        Toggle("", isOn: $store.settings.lpd).toggleStyle(.switch).tint(Theme.violet).labelsHidden()
+                        Toggle("", isOn: $store.settings.lpd).toggleStyle(.switch).tint(Theme.accent).labelsHidden()
                     }
                     SettingRow("Échange de pairs (PeX)") {
-                        Toggle("", isOn: $store.settings.pex).toggleStyle(.switch).tint(Theme.violet).labelsHidden()
+                        Toggle("", isOn: $store.settings.pex).toggleStyle(.switch).tint(Theme.accent).labelsHidden()
                     }
                     SettingRow("Chiffrement obligatoire", "Refuse les pairs non chiffrés.") {
-                        Toggle("", isOn: $store.settings.forceEncryption).toggleStyle(.switch).tint(Theme.violet).labelsHidden()
+                        Toggle("", isOn: $store.settings.forceEncryption).toggleStyle(.switch).tint(Theme.accent).labelsHidden()
                     }
                     Divider().overlay(Theme.stroke)
                     VStack(alignment: .leading, spacing: 6) {
@@ -120,13 +124,13 @@ struct SettingsView: View {
                         TextEditor(text: $store.settings.extraTrackers)
                             .font(.system(size: 11, design: .monospaced)).scrollContentBackground(.hidden)
                             .padding(6).frame(height: 70)
-                            .background(RoundedRectangle(cornerRadius: 8).fill(Color.white.opacity(0.05)))
+                            .background(RoundedRectangle(cornerRadius: 8).fill(Theme.veil(0.05)))
                     }
                 }
 
-                SettingsCard(title: "Rangement", icon: "folder.fill", tint: Theme.amber) {
+                SettingsCard(title: "Rangement", icon: "folder.fill", tint: Theme.warning) {
                     SettingRow("Ranger par type", "Chaque fichier terminé part dans un sous-dossier de son dossier.") {
-                        Toggle("", isOn: $store.settings.organize).toggleStyle(.switch).tint(Theme.violet).labelsHidden()
+                        Toggle("", isOn: $store.settings.organize).toggleStyle(.switch).tint(Theme.accent).labelsHidden()
                     }
                     if store.settings.organize {
                         FlowChips(items: Category.allCases.filter { $0 != .other })
@@ -136,7 +140,7 @@ struct SettingsView: View {
 
                 CloudSettingsCard()
 
-                SettingsCard(title: "Extension navigateur", icon: "puzzlepiece.extension.fill", tint: Theme.green) {
+                SettingsCard(title: "Extension navigateur", icon: "puzzlepiece.extension.fill", tint: Theme.success) {
                     SettingRow("Connecteur", "Permet à Brave / Chrome / Edge / Arc d'envoyer leurs téléchargements à Rafale.") {
                         Button("Réinstaller") { NativeHost.install() }.buttonStyle(SecondaryButtonStyle())
                     }
@@ -157,7 +161,7 @@ struct SettingsView: View {
                     Button("Ouvrir le dossier de données") {
                         NSWorkspace.shared.open(store.support)
                     }
-                    .buttonStyle(.plain).foregroundStyle(Theme.violet)
+                    .buttonStyle(.plain).foregroundStyle(Theme.accent)
                 }
                 .font(.system(size: 11))
                 .padding(.horizontal, 4)
@@ -167,7 +171,6 @@ struct SettingsView: View {
         .frame(width: 560, height: 720)
         .background(Backdrop())
         .foregroundStyle(Theme.text)
-        .preferredColorScheme(.dark)
         .task { aria2Version = await Self.aria2Version() }
     }
 
@@ -239,7 +242,7 @@ struct NumberStepper: View {
             stepButton("plus", enabled: value < range.upperBound) { value += 1 }
         }
         .padding(3)
-        .background(Color.black.opacity(0.25), in: Capsule())
+        .background(Theme.field, in: Capsule())
         .overlay(Capsule().strokeBorder(Theme.stroke))
     }
 
@@ -247,7 +250,7 @@ struct NumberStepper: View {
         Button(action: action) {
             Image(systemName: icon).font(.system(size: 10, weight: .bold))
                 .frame(width: 24, height: 24)
-                .background(Circle().fill(Color.white.opacity(enabled ? 0.08 : 0.03)))
+                .background(Circle().fill(Theme.veil(enabled ? 0.08 : 0.03)))
                 .foregroundStyle(enabled ? Theme.text : Theme.faint)
         }
         .buttonStyle(.plain).disabled(!enabled)
@@ -264,7 +267,7 @@ struct NumberField: View {
             .textFieldStyle(.plain).multilineTextAlignment(.center)
             .font(.system(size: 13, weight: .bold, design: .rounded)).monospacedDigit()
             .frame(width: 80).padding(.vertical, 6)
-            .background(Color.black.opacity(0.25), in: Capsule())
+            .background(Theme.field, in: Capsule())
             .overlay(Capsule().strokeBorder(Theme.stroke))
     }
 }
@@ -290,8 +293,102 @@ struct FlowChips: View {
                     Spacer(minLength: 0)
                 }
                 .padding(6)
-                .background(Color.black.opacity(0.2), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .background(Theme.field, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
             }
+        }
+    }
+}
+
+/// Grille de vignettes de thèmes, « Automatique » en premier. Flèches pour changer, VoiceOver : un bouton par thème.
+struct ThemePicker: View {
+    @Binding var choice: String
+    @FocusState private var focused: Bool
+    private let ids = ["auto"] + Themes.all.map(\.id)
+    private let cols = 4
+
+    var body: some View {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: cols), spacing: 10) {
+            ForEach(ids, id: \.self) { id in
+                ThemeTile(id: id, selected: choice == id, focused: focused && choice == id) { choice = id }
+            }
+        }
+        .focusable().focused($focused).focusEffectDisabled()
+        .onKeyPress(.leftArrow) { move(-1) }
+        .onKeyPress(.rightArrow) { move(1) }
+        .onKeyPress(.upArrow) { move(-cols) }
+        .onKeyPress(.downArrow) { move(cols) }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(Text("Thème"))
+    }
+
+    private func move(_ d: Int) -> KeyPress.Result {
+        let i = ids.firstIndex(of: choice) ?? 0
+        choice = ids[min(max(i + d, 0), ids.count - 1)]
+        return .handled
+    }
+}
+
+struct ThemeTile: View {
+    let id: String, selected: Bool, focused: Bool
+    let action: () -> Void
+
+    private var palette: Palette? { Themes.all.first { $0.id == id } }
+    private var title: String { palette?.name ?? String(localized: "Automatique") }
+
+    var body: some View {
+        Button(action: action) {
+            VStack(spacing: 6) {
+                Group {
+                    if let palette { ThemePreview(p: palette) } else {
+                        // Automatique : moitié nuit, moitié clair
+                        HStack(spacing: 0) {
+                            ThemePreview(p: Themes.all.first { $0.id == "nuit" } ?? Themes.all[0])
+                            ThemePreview(p: Themes.all.first { $0.id == "clair" } ?? Themes.all[0])
+                        }
+                    }
+                }
+                .frame(height: 54)
+                .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous)
+                    .strokeBorder(selected ? Theme.accent : Theme.stroke, lineWidth: selected ? 2 : 1))
+                .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .strokeBorder(focused ? Theme.accent.opacity(0.5) : .clear, lineWidth: 2).padding(-4))
+                .overlay(alignment: .topTrailing) {
+                    if selected {
+                        Image(systemName: "checkmark.circle.fill").font(.system(size: 13, weight: .bold))
+                            .symbolRenderingMode(.palette).foregroundStyle(Theme.onAccent, Theme.accent)
+                            .padding(4)
+                    }
+                }
+                Text(title).font(.system(size: 11, weight: selected ? .semibold : .regular))
+                    .foregroundStyle(selected ? Theme.text : Theme.muted).lineLimit(1).minimumScaleFactor(0.8)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(title))
+        .accessibilityHint(id == "auto" ? Text("Suit le mode clair ou sombre du système") : Text(""))
+        .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
+    }
+}
+
+/// Mini-aperçu : fond + carte de surface + barre en dégradé.
+struct ThemePreview: View {
+    let p: Palette
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            p.bg
+            RadialGradient(colors: [p.glow, p.glow.opacity(0)], center: .topLeading, startRadius: 0, endRadius: 70)
+            VStack(alignment: .leading, spacing: 5) {
+                Capsule().fill(p.text.opacity(0.8)).frame(width: 26, height: 4)
+                Capsule().fill(p.text.opacity(0.12)).frame(height: 5)
+                    .overlay(alignment: .leading) { Capsule().fill(p.flow).frame(width: 30, height: 5) }
+            }
+            .padding(7)
+            .background(p.surface, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(p.stroke))
+            .padding(8)
         }
     }
 }

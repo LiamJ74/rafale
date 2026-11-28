@@ -12,6 +12,8 @@ cp Info.plist "$APP/Contents/"
 EXT=extension; [ -d "$EXT" ] || EXT=../extension   # dans le dépôt, l'extension est à la racine
 cp -R "$EXT" "$APP/Contents/Resources/extension"
 cp Resources/Rafale.icns "$APP/Contents/Resources/"
+DOCS=docs; [ -d "$DOCS" ] || DOCS=../docs  # thèmes : source unique partagée par toutes les plateformes
+cp "$DOCS/themes.json" "$APP/Contents/Resources/"
 cp -R Resources/*.lproj "$APP/Contents/Resources/"
 # identité locale stable (le trousseau garde « Toujours autoriser » entre deux builds), sinon ad hoc
 ID=$(security find-identity -p codesigning 2>/dev/null | awk '/"Rafale Dev"/{print $2; exit}')

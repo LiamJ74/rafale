@@ -20,6 +20,9 @@
     <string name="action_pause_all">Pausar todo</string>
     <string name="action_resume_all">Reanudar todo</string>
     <string name="settings">Ajustes</string>
+    <string name="set_appearance">Apariencia</string>
+    <string name="theme_auto">Automático</string>
+    <string name="theme_cd">Tema %1$s</string>
     <string name="storage_banner">Permite el acceso a los archivos para guardar en Descargas/Rafale</string>
     <string name="action_allow">Permitir</string>
     <string name="clipboard_link_copied">Enlace copiado</string>

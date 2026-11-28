@@ -12,8 +12,8 @@ android {
         applicationId = "com.LiamJ74.rafale"
         minSdk = 31
         targetSdk = 35
-        versionCode = 5
-        versionName = "0.5"
+        versionCode = 7
+        versionName = "0.6.1"
     }
 
     buildTypes {
@@ -39,6 +39,15 @@ android {
         }
     }
 }
+
+// Thèmes : source unique docs/themes.json, copiée telle quelle dans les assets à chaque build
+abstract class ThemesAsset : DefaultTask() {
+    @get:InputFile abstract val src: RegularFileProperty
+    @get:OutputDirectory abstract val out: DirectoryProperty
+    @TaskAction fun copy() { src.get().asFile.copyTo(out.get().file("themes.json").asFile, overwrite = true) }
+}
+val themesAsset = tasks.register<ThemesAsset>("themesAsset") { src.set(rootProject.file("../docs/themes.json")) }
+androidComponents.onVariants { it.sources.assets?.addGeneratedSourceDirectory(themesAsset, ThemesAsset::out) }
 
 dependencies {
     compileOnly("de.robv.android.xposed:api:82")

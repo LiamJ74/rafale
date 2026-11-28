@@ -50,13 +50,13 @@ struct StatsView: View {
                 }
 
                 HStack(spacing: 10) {
-                    StatTile(title: "Volume", value: fmtBytes(total), icon: "arrow.down.circle.fill", tint: Theme.cyan)
-                    StatTile(title: "Fichiers", value: "\(items.count)", icon: "doc.on.doc.fill", tint: Theme.violet)
-                    StatTile(title: "Moyenne par jour", value: fmtBytes(total / Int64(days)), icon: "calendar", tint: Theme.amber)
+                    StatTile(title: "Volume", value: fmtBytes(total), icon: "arrow.down.circle.fill", tint: Theme.info)
+                    StatTile(title: "Fichiers", value: "\(items.count)", icon: "doc.on.doc.fill", tint: Theme.accent)
+                    StatTile(title: "Moyenne par jour", value: fmtBytes(total / Int64(days)), icon: "calendar", tint: Theme.warning)
                     if let big = items.max(by: { $0.size < $1.size }) {
-                        StatTile(title: "Plus gros fichier", value: fmtBytes(big.size), icon: "crown.fill", tint: Theme.green, note: big.name)
+                        StatTile(title: "Plus gros fichier", value: fmtBytes(big.size), icon: "crown.fill", tint: Theme.success, note: big.name)
                     } else {
-                        StatTile(title: "Plus gros fichier", value: "–", icon: "crown.fill", tint: Theme.green)
+                        StatTile(title: "Plus gros fichier", value: "–", icon: "crown.fill", tint: Theme.success)
                     }
                 }
 
@@ -97,13 +97,13 @@ struct StatsView: View {
         return Chart {
             ForEach(series) { d in
                 BarMark(x: .value("Jour", d.day, unit: .day), y: .value("Valeur", value(d)))
-                    .foregroundStyle(LinearGradient(colors: [Theme.cyan, Theme.violet], startPoint: .top, endPoint: .bottom))
+                    .foregroundStyle(LinearGradient(colors: [Theme.accentB, Theme.accent], startPoint: .top, endPoint: .bottom))
                     .cornerRadius(days > 30 ? 1.5 : 4)
                     .opacity(hovered == nil || hovered?.day == d.day ? 1 : 0.45)
             }
             if let h = hovered {
                 RuleMark(x: .value("Jour", h.day, unit: .day))
-                    .foregroundStyle(Color.white.opacity(0.12))
+                    .foregroundStyle(Theme.veil(0.12))
                     .annotation(position: .top, overflowResolution: .init(x: .fit(to: .chart), y: .disabled)) {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(h.day.formatted(.dateTime.weekday(.wide).day().month(.wide)))
@@ -167,7 +167,7 @@ struct StatsView: View {
                         .font(.system(size: 11, weight: .semibold)).monospacedDigit().frame(width: 38, alignment: .trailing)
                 }
                 GeometryReader { g in
-                    Capsule().fill(Color.white.opacity(0.06))
+                    Capsule().fill(Theme.veil(0.06))
                         .overlay(alignment: .leading) { Capsule().fill(s.cat.color).frame(width: max(4, g.size.width * p)) }
                 }
                 .frame(height: 4)
@@ -225,14 +225,14 @@ struct Segmented<T: Hashable>: View {
                         .foregroundStyle(value == v ? Theme.text : Theme.muted)
                         .padding(.horizontal, 12).padding(.vertical, 5)
                         .background(value == v ? Theme.selected : .clear, in: Capsule())
-                        .overlay(Capsule().strokeBorder(value == v ? Theme.violet.opacity(0.35) : .clear))
+                        .overlay(Capsule().strokeBorder(value == v ? Theme.accent.opacity(0.35) : .clear))
                         .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)
             }
         }
         .padding(3)
-        .background(Color.black.opacity(0.25), in: Capsule())
+        .background(Theme.field, in: Capsule())
         .overlay(Capsule().strokeBorder(Theme.stroke))
     }
 }

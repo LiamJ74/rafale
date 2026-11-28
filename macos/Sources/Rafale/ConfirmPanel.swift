@@ -13,7 +13,6 @@ enum ConfirmPanel {
         panel.titleVisibility = .hidden
         panel.titlebarAppearsTransparent = true
         panel.isMovableByWindowBackground = true
-        panel.appearance = NSAppearance(named: .darkAqua)
         panel.standardWindowButton(.miniaturizeButton)?.isHidden = true
         panel.standardWindowButton(.zoomButton)?.isHidden = true
         panel.level = .floating
@@ -56,8 +55,8 @@ struct ConfirmView: View {
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 14) {
                 HStack(spacing: 7) {
-                    Circle().fill(Theme.cyan).frame(width: 7, height: 7)
-                    Text("Lien capturé").font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.cyan)
+                    Circle().fill(Theme.info).frame(width: 7, height: 7)
+                    Text("Lien capturé").font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.info)
                 }
                 .padding(.leading, 56)   // laisse la place au bouton fermer
                 HStack(spacing: 14) {
@@ -82,7 +81,7 @@ struct ConfirmView: View {
                     if let s = cloud.storage(UUID(uuidString: dest) ?? UUID()) {
                         FieldBox {
                             HStack(spacing: 8) {
-                                Image(systemName: s.kind.icon).font(.system(size: 11)).foregroundStyle(Theme.cyan)
+                                Image(systemName: s.kind.icon).font(.system(size: 11)).foregroundStyle(Theme.info)
                                 Text("→ \(s.displayName) · \(s.key(for: name))").font(.system(size: 12)).lineLimit(1).truncationMode(.middle)
                                 Spacer(minLength: 0)
                             }
@@ -90,7 +89,7 @@ struct ConfirmView: View {
                     } else {
                         FieldBox {
                             HStack(spacing: 8) {
-                                Image(systemName: "folder.fill").font(.system(size: 11)).foregroundStyle(Theme.violet)
+                                Image(systemName: "folder.fill").font(.system(size: 11)).foregroundStyle(Theme.accent)
                                 Text(dir).font(.system(size: 12)).lineLimit(1).truncationMode(.middle)
                                 Spacer(minLength: 0)
                             }
@@ -116,7 +115,6 @@ struct ConfirmView: View {
         .frame(width: 500)
         .background(Backdrop())
         .foregroundStyle(Theme.text)
-        .preferredColorScheme(.dark)
         .onExitCommand { close() }
         .onAppear {
             dir = store.settings.defaultDir

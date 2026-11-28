@@ -8,7 +8,6 @@ import android.os.Environment
 import android.provider.Settings as AndroidSettings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -18,6 +17,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -56,12 +59,12 @@ val Filter.icon get() = when (this) {
     Filter.PAUSED -> Icons.Rounded.Pause
     Filter.FAILED -> Icons.Rounded.Warning
 }
-val Filter.color get() = when (this) {
-    Filter.ALL -> C.violet
-    Filter.RUNNING -> C.cyan
-    Filter.DONE -> C.green
-    Filter.PAUSED -> C.amber
-    Filter.FAILED -> C.red
+val Filter.color: Color @Composable get() = when (this) {
+    Filter.ALL -> C.accentA
+    Filter.RUNNING -> C.info
+    Filter.DONE -> C.success
+    Filter.PAUSED -> C.warning
+    Filter.FAILED -> C.danger
 }
 
 enum class Screen { DOWNLOADS, CLOUD, STATS }
@@ -80,11 +83,18 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        systemBars(Themes.current(this).dark)
         requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
         Downloads.kick()
         handle(intent)
-        setContent { RafaleTheme { Home() } }
+        setContent {
+            RafaleTheme {
+                // barres système : suivent le thème choisi (icônes foncées en Clair)
+                val dark = C.dark
+                LaunchedEffect(dark) { systemBars(dark) }
+                Home()
+            }
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -144,7 +154,7 @@ fun Home() {
             // en-tête
             Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(30.dp).clip(RoundedCornerShape(9.dp)).background(C.flow), contentAlignment = Alignment.Center) {
-                    Icon(Icons.Rounded.KeyboardDoubleArrowDown, null, tint = Color.White, modifier = Modifier.size(20.dp))
+                    Icon(Icons.Rounded.KeyboardDoubleArrowDown, null, tint = C.onAccent, modifier = Modifier.size(20.dp))
                 }
                 Spacer(Modifier.width(10.dp))
                 Text(stringResource(R.string.app_name), fontSize = 22.sp, fontWeight = FontWeight.Bold)
@@ -249,13 +259,13 @@ fun Home() {
                         horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         cats.forEach { c ->
                             val sel = category == c
-                            Row(Modifier.clip(CircleShape).background(if (sel) c.color.copy(alpha = 0.18f) else C.surface)
-                                .border(1.dp, if (sel) c.color.copy(alpha = 0.45f) else C.stroke, CircleShape)
+                            Row(Modifier.clip(CircleShape).then(if (sel) Modifier.background(C.flow) else Modifier.background(C.surface))
+                                .border(1.dp, if (sel) Color.Transparent else C.stroke, CircleShape)
                                 .clickable { category = if (sel) null else c }.padding(horizontal = 12.dp, vertical = 7.dp),
                                 verticalAlignment = Alignment.CenterVertically) {
-                                Icon(c.icon, null, tint = c.color, modifier = Modifier.size(15.dp))
+                                Icon(c.icon, null, tint = if (sel) C.onAccent else c.color, modifier = Modifier.size(15.dp))
                                 Spacer(Modifier.width(6.dp))
-                                Text(stringResource(c.titleRes), fontSize = 12.sp)
+                                Text(stringResource(c.titleRes), fontSize = 12.sp, color = if (sel) C.onAccent else C.text)
                             }
                         }
                     }
@@ -279,7 +289,7 @@ fun Home() {
             Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(20.dp).size(60.dp)
                 .clip(RoundedCornerShape(18.dp)).background(C.flow).clickable { showAdd = true },
             contentAlignment = Alignment.Center,
-        ) { Icon(Icons.Rounded.Add, stringResource(R.string.action_add), tint = Color.White, modifier = Modifier.size(28.dp)) }
+        ) { Icon(Icons.Rounded.Add, stringResource(R.string.action_add), tint = C.onAccent, modifier = Modifier.size(28.dp)) }
     }
 
     if (showAdd) AddSheet { showAdd = false }
@@ -300,10 +310,10 @@ val Screen.icon get() = when (this) {
     Screen.CLOUD -> Icons.Rounded.CloudUpload
     Screen.STATS -> Icons.Rounded.BarChart
 }
-val Screen.color get() = when (this) {
-    Screen.DOWNLOADS -> C.violet
-    Screen.CLOUD -> C.cyan
-    Screen.STATS -> C.amber
+val Screen.color: Color @Composable get() = when (this) {
+    Screen.DOWNLOADS -> C.accentA
+    Screen.CLOUD -> C.info
+    Screen.STATS -> C.warning
 }
 
 @Composable
@@ -338,7 +348,7 @@ private fun SearchBar(query: String, onChange: (String) -> Unit) {
             if (query.isEmpty()) Text(stringResource(R.string.search_hint), color = C.faint, fontSize = 14.sp)
             androidx.compose.foundation.text.BasicTextField(query, onChange, singleLine = true,
                 textStyle = androidx.compose.ui.text.TextStyle(color = C.text, fontSize = 14.sp),
-                cursorBrush = androidx.compose.ui.graphics.SolidColor(C.violet), modifier = Modifier.fillMaxWidth())
+                cursorBrush = androidx.compose.ui.graphics.SolidColor(C.accentA), modifier = Modifier.fillMaxWidth())
         }
         if (query.isNotEmpty()) {
             Icon(Icons.Rounded.Close, stringResource(R.string.action_clear), tint = C.muted,
@@ -357,7 +367,7 @@ private fun RemoveDialog(item: Item, s: Settings, onDismiss: () -> Unit) {
         onDismiss()
     }
     androidx.compose.ui.window.Dialog(onDismiss) {
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(C.sidebar)
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(C.sheet)
             .border(1.dp, C.stroke, RoundedCornerShape(22.dp)).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(stringResource(R.string.remove_title), fontSize = 18.sp, fontWeight = FontWeight.Bold)
             Text(item.name, fontSize = 13.sp, color = C.muted, maxLines = 2, overflow = TextOverflow.MiddleEllipsis)
@@ -368,16 +378,16 @@ private fun RemoveDialog(item: Item, s: Settings, onDismiss: () -> Unit) {
             }), fontSize = 13.sp, color = C.faint)
             Row(Modifier.clip(RoundedCornerShape(8.dp)).clickable { never = !never }.padding(end = 8.dp),
                 verticalAlignment = Alignment.CenterVertically) {
-                Checkbox(never, { never = it }, colors = CheckboxDefaults.colors(checkedColor = C.violet))
+                Checkbox(never, { never = it }, colors = CheckboxDefaults.colors(checkedColor = C.accentA))
                 Text(stringResource(R.string.remove_never_ask), fontSize = 13.sp)
             }
             SecondaryButton(stringResource(R.string.remove_keep_file), Icons.Rounded.PlaylistRemove, Modifier.fillMaxWidth()) { apply(false) }
-            Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(C.red.copy(alpha = 0.16f))
-                .border(1.dp, C.red.copy(alpha = 0.4f), RoundedCornerShape(12.dp)).clickable { apply(true) }
+            Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(C.danger.copy(alpha = 0.16f))
+                .border(1.dp, C.danger.copy(alpha = 0.4f), RoundedCornerShape(12.dp)).clickable { apply(true) }
                 .padding(vertical = 12.dp), contentAlignment = Alignment.Center) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Icon(Icons.Rounded.DeleteForever, null, tint = C.red, modifier = Modifier.size(18.dp))
-                    Text(stringResource(R.string.menu_delete_file), color = C.red, style = MaterialTheme.typography.labelLarge)
+                    Icon(Icons.Rounded.DeleteForever, null, tint = C.danger, modifier = Modifier.size(18.dp))
+                    Text(stringResource(R.string.menu_delete_file), color = C.danger, style = MaterialTheme.typography.labelLarge)
                 }
             }
             TextButton(onDismiss, Modifier.align(Alignment.End)) { Text(stringResource(R.string.notif_cancel), color = C.muted) }
@@ -395,15 +405,15 @@ internal fun SideItem(icon: androidx.compose.ui.graphics.vector.ImageVector, col
                      selected: Boolean, onClick: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().padding(vertical = 1.dp).clip(RoundedCornerShape(12.dp))
-            .background(if (selected) C.violet.copy(alpha = 0.16f) else Color.Transparent)
-            .border(1.dp, if (selected) C.violet.copy(alpha = 0.35f) else Color.Transparent, RoundedCornerShape(12.dp))
+            .then(if (selected) Modifier.background(C.flow) else Modifier)
             .clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(icon, null, tint = color, modifier = Modifier.size(18.dp))
+        Icon(icon, null, tint = if (selected) C.onAccent else color, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(12.dp))
-        Text(title, fontSize = 15.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal, modifier = Modifier.weight(1f))
-        if (count > 0) Text("$count", fontSize = 13.sp, color = C.faint)
+        Text(title, fontSize = 15.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+            color = if (selected) C.onAccent else C.text, modifier = Modifier.weight(1f))
+        if (count > 0) Text("$count", fontSize = 13.sp, color = if (selected) C.onAccent else C.faint)
     }
 }
 
@@ -411,14 +421,14 @@ internal fun SideItem(icon: androidx.compose.ui.graphics.vector.ImageVector, col
 private fun Banner(text: String, action: String, onClick: () -> Unit) {
     Row(
         Modifier.padding(horizontal = 16.dp, vertical = 6.dp).fillMaxWidth().clip(RoundedCornerShape(12.dp))
-            .background(C.amber.copy(alpha = 0.12f)).border(1.dp, C.amber.copy(alpha = 0.3f), RoundedCornerShape(12.dp))
+            .background(C.warning.copy(alpha = 0.12f)).border(1.dp, C.warning.copy(alpha = 0.3f), RoundedCornerShape(12.dp))
             .padding(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(Icons.Rounded.FolderOff, null, tint = C.amber)
+        Icon(Icons.Rounded.FolderOff, null, tint = C.warning)
         Spacer(Modifier.width(10.dp))
         Text(text, fontSize = 13.sp, modifier = Modifier.weight(1f))
-        TextButton(onClick = onClick) { Text(action, color = C.amber) }
+        TextButton(onClick = onClick) { Text(action, color = C.warning) }
     }
 }
 
@@ -447,11 +457,11 @@ private fun ClipboardBanner(items: List<Item>) {
     if (l in dismissed || items.any { it.url == l }) return
     Row(
         Modifier.padding(horizontal = 16.dp, vertical = 6.dp).fillMaxWidth().clip(RoundedCornerShape(12.dp))
-            .background(C.violet.copy(alpha = 0.12f)).border(1.dp, C.violet.copy(alpha = 0.3f), RoundedCornerShape(12.dp))
+            .background(C.accentA.copy(alpha = 0.12f)).border(1.dp, C.accentA.copy(alpha = 0.3f), RoundedCornerShape(12.dp))
             .padding(start = 12.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(Icons.Rounded.ContentPaste, null, tint = C.violet, modifier = Modifier.size(18.dp))
+        Icon(Icons.Rounded.ContentPaste, null, tint = C.accentA, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
             Text(stringResource(R.string.clipboard_link_copied), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
@@ -462,7 +472,7 @@ private fun ClipboardBanner(items: List<Item>) {
             ctx.startActivity(Intent(ctx, CaptureActivity::class.java).setAction(Intent.ACTION_SEND)
                 .setType("text/plain").putExtra(Intent.EXTRA_TEXT, l))
             dismissed = dismissed + l
-        }) { Text(stringResource(R.string.action_download), color = C.violet) }
+        }) { Text(stringResource(R.string.action_download), color = C.accentA) }
     }
 }
 
@@ -472,12 +482,12 @@ private fun SpeedCard(items: List<Item>, history: List<Long>, settings: Settings
     val speed = items.sumOf { it.speed }
     val parts = fmtSpeed(speed).split(" ", limit = 2)
     Column(
-        modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color.White.copy(alpha = 0.04f))
-            .border(1.dp, Brush.linearGradient(listOf(C.violet.copy(alpha = 0.5f), C.cyan.copy(alpha = 0.25f))), RoundedCornerShape(18.dp))
+        modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(C.surface)
+            .border(1.dp, Brush.linearGradient(listOf(C.accentA.copy(alpha = 0.5f), C.accentB.copy(alpha = 0.25f))), RoundedCornerShape(18.dp))
             .padding(16.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(7.dp).clip(CircleShape).background(if (active > 0) C.green else C.faint))
+            Box(Modifier.size(7.dp).clip(CircleShape).background(if (active > 0) C.success else C.faint))
             Spacer(Modifier.width(8.dp))
             Text(stringResource(R.string.speed), color = C.muted, fontSize = 13.sp)
             Spacer(Modifier.weight(1f))
@@ -506,9 +516,10 @@ private fun SpeedCard(items: List<Item>, history: List<Long>, settings: Settings
 internal fun Chip(text: String, selected: Boolean, onClick: () -> Unit) {
     Text(
         text, fontSize = 13.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+        color = if (selected) C.onAccent else C.text,
         modifier = Modifier.clip(CircleShape)
-            .background(if (selected) C.violet.copy(alpha = 0.18f) else C.surface)
-            .border(1.dp, if (selected) C.violet.copy(alpha = 0.4f) else C.stroke, CircleShape)
+            .then(if (selected) Modifier.background(C.flow) else Modifier.background(C.surface))
+            .border(1.dp, if (selected) Color.Transparent else C.stroke, CircleShape)
             .clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 8.dp),
     )
 }
@@ -546,32 +557,32 @@ private fun TaskRow(item: Item) {
                     overflow = TextOverflow.MiddleEllipsis, modifier = Modifier.weight(1f, fill = false))
                 Spacer(Modifier.width(8.dp))
                 when (item.status) {
-                    Status.ACTIVE -> if (item.stalled && !item.isTorrent) Badge(stringResource(R.string.status_connecting), C.amber)
-                        else Text(fmtSpeed(item.speed), color = C.cyan, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                    Status.SEEDING -> Text("↑ ${fmtSpeed(item.upSpeed)}", color = C.green, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                    Status.PAUSED -> Badge(stringResource(R.string.status_paused), C.amber)
-                    Status.QUEUED -> Badge(stringResource(R.string.status_queued), C.faint)
-                    Status.ERROR -> Badge(stringResource(R.string.status_failed), C.red)
-                    Status.DONE -> Icon(Icons.Rounded.CheckCircle, null, tint = C.green, modifier = Modifier.size(16.dp))
+                    Status.ACTIVE -> if (item.stalled && !item.isTorrent) Badge(stringResource(R.string.status_connecting), C.warning)
+                        else Text(fmtSpeed(item.speed), color = C.info, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    Status.SEEDING -> Text("↑ ${fmtSpeed(item.upSpeed)}", color = C.success, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    Status.PAUSED -> Badge(stringResource(R.string.status_paused), C.warning)
+                    Status.QUEUED -> Badge(stringResource(R.string.status_queued), C.info)
+                    Status.ERROR -> Badge(stringResource(R.string.status_failed), C.danger)
+                    Status.DONE -> Icon(Icons.Rounded.CheckCircle, null, tint = C.success, modifier = Modifier.size(16.dp))
                 }
             }
             if (item.status != Status.DONE) {
                 Spacer(Modifier.height(8.dp))
                 FlowBar(item.progress, tint = when (item.status) {
-                    Status.ERROR -> Brush.linearGradient(listOf(C.red, C.red))
-                    Status.PAUSED -> Brush.linearGradient(listOf(C.amber, C.amber))
+                    Status.ERROR -> Brush.linearGradient(listOf(C.danger, C.danger))
+                    Status.PAUSED -> Brush.linearGradient(listOf(C.warning, C.warning))
                     Status.QUEUED -> Brush.linearGradient(listOf(C.faint, C.faint))
-                    Status.SEEDING -> Brush.linearGradient(listOf(C.green, C.green))
+                    Status.SEEDING -> Brush.linearGradient(listOf(C.success, C.success))
                     else -> C.flow
                 }, indeterminate = item.status == Status.ACTIVE && item.total <= 0)
             }
             if (item.dest != null && item.status == Status.DONE && remote.any { it.state == UState.UPLOADING || it.state == UState.QUEUED }) {
                 Spacer(Modifier.height(8.dp))
                 FlowBar(remote.sumOf { it.sent }.toFloat() / remote.sumOf { it.size }.coerceAtLeast(1),
-                    tint = Brush.linearGradient(listOf(C.cyan, C.cyan)))
+                    tint = Brush.linearGradient(listOf(C.info, C.info)))
             }
             Spacer(Modifier.height(6.dp))
-            Text(detail(ctx.resources, item), fontSize = 12.sp, color = if (item.status == Status.ERROR) C.red else C.muted, maxLines = 2)
+            Text(detail(ctx.resources, item), fontSize = 12.sp, color = if (item.status == Status.ERROR) C.danger else C.muted, maxLines = 2)
             if (item.dest != null) {
                 val failed = remote.firstOrNull { it.state == UState.FAILED }
                 val line = when {
@@ -583,19 +594,19 @@ private fun TaskRow(item: Item) {
                         (100f * remote.sumOf { it.sent } / remote.sumOf { it.size }.coerceAtLeast(1)).toInt())
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Rounded.CloudUpload, null, tint = if (failed != null) C.red else C.cyan, modifier = Modifier.size(13.dp))
+                    Icon(Icons.Rounded.CloudUpload, null, tint = if (failed != null) C.danger else C.info, modifier = Modifier.size(13.dp))
                     Spacer(Modifier.width(5.dp))
-                    Text(line, fontSize = 12.sp, color = if (failed != null) C.red else C.cyan, maxLines = 2)
+                    Text(line, fontSize = 12.sp, color = if (failed != null) C.danger else C.info, maxLines = 2)
                 }
             }
         }
         Spacer(Modifier.width(8.dp))
         when (item.status) {
             Status.ACTIVE, Status.QUEUED -> RoundIcon(Icons.Rounded.Pause, stringResource(R.string.action_pause)) { Downloads.pause(item.id) }
-            Status.SEEDING -> RoundIcon(Icons.Rounded.Stop, stringResource(R.string.action_stop_seeding), C.green) { Downloads.pause(item.id) }
-            Status.PAUSED -> RoundIcon(Icons.Rounded.PlayArrow, stringResource(R.string.action_resume), C.cyan) { Downloads.resume(item.id) }
-            Status.ERROR -> RoundIcon(Icons.Rounded.Refresh, stringResource(R.string.action_retry), C.cyan) { Downloads.resume(item.id) }
-            Status.DONE -> if (item.dest != null) RoundIcon(Icons.Rounded.Link, stringResource(R.string.menu_copy_remote_link), C.cyan) { copyRemoteLink(ctx, remote) }
+            Status.SEEDING -> RoundIcon(Icons.Rounded.Stop, stringResource(R.string.action_stop_seeding), C.success) { Downloads.pause(item.id) }
+            Status.PAUSED -> RoundIcon(Icons.Rounded.PlayArrow, stringResource(R.string.action_resume), C.info) { Downloads.resume(item.id) }
+            Status.ERROR -> RoundIcon(Icons.Rounded.Refresh, stringResource(R.string.action_retry), C.info) { Downloads.resume(item.id) }
+            Status.DONE -> if (item.dest != null) RoundIcon(Icons.Rounded.Link, stringResource(R.string.menu_copy_remote_link), C.info) { copyRemoteLink(ctx, remote) }
                 else RoundIcon(Icons.Rounded.Share, stringResource(R.string.action_share)) { share(ctx, item) }
         }
         Box {
@@ -625,7 +636,7 @@ private fun TaskRow(item: Item) {
                     (ctx.getSystemService(android.content.ClipboardManager::class.java))
                         .setPrimaryClip(android.content.ClipData.newPlainText(item.name, item.url))
                 })
-                DropdownMenuItem({ Text(stringResource(R.string.menu_delete), color = C.red) }, { menu = false; askRemove(item.id) })
+                DropdownMenuItem({ Text(stringResource(R.string.menu_delete), color = C.danger) }, { menu = false; askRemove(item.id) })
             }
         }
     }
@@ -667,7 +678,7 @@ private fun detail(r: android.content.res.Resources, i: Item): String {
 private fun FilesSheet(item: Item, onDismiss: () -> Unit) {
     val files = remember { Downloads.torrentFiles(item.id) }
     val skip = remember { mutableStateListOf<Int>() }
-    ModalBottomSheet(onDismiss, containerColor = C.sidebar) {
+    ModalBottomSheet(onDismiss, containerColor = C.sheet) {
         Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 28.dp)) {
             Text(stringResource(R.string.torrent_files), fontSize = 18.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(12.dp))
@@ -680,7 +691,7 @@ private fun FilesSheet(item: Item, onDismiss: () -> Unit) {
                         Row(Modifier.fillMaxWidth().clickable { if (i in skip) skip.remove(i) else skip.add(i) }.padding(vertical = 6.dp),
                             verticalAlignment = Alignment.CenterVertically) {
                             Checkbox(i !in skip, { if (it) skip.remove(i) else skip.add(i) },
-                                colors = CheckboxDefaults.colors(checkedColor = C.violet))
+                                colors = CheckboxDefaults.colors(checkedColor = C.accentA))
                             Column(Modifier.weight(1f)) {
                                 Text(path.substringAfterLast('/'), fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.MiddleEllipsis)
                                 Text(fmtBytes(size), fontSize = 12.sp, color = C.muted)
@@ -739,7 +750,7 @@ private fun EmptyState(all: Boolean, onAdd: () -> Unit) {
     Column(Modifier.fillMaxSize().padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center) {
         Box(Modifier.size(84.dp).clip(RoundedCornerShape(24.dp)).background(C.flow), contentAlignment = Alignment.Center) {
-            Icon(Icons.Rounded.KeyboardDoubleArrowDown, null, tint = Color.White, modifier = Modifier.size(48.dp))
+            Icon(Icons.Rounded.KeyboardDoubleArrowDown, null, tint = C.onAccent, modifier = Modifier.size(48.dp))
         }
         Spacer(Modifier.height(18.dp))
         Text(if (all) stringResource(R.string.empty_title_first) else stringResource(R.string.empty_title_none), fontSize = 20.sp, fontWeight = FontWeight.Bold)
@@ -764,13 +775,13 @@ private fun AddSheet(onDismiss: () -> Unit) {
     }
     val urls = text.lines().map { it.trim() }.filter { it.startsWith("http://") || it.startsWith("https://") }
     var dest by remember { mutableStateOf<String?>(null) }
-    ModalBottomSheet(onDismiss, containerColor = C.sidebar) {
+    ModalBottomSheet(onDismiss, containerColor = C.sheet) {
         Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Text(stringResource(R.string.add_links_title), fontSize = 18.sp, fontWeight = FontWeight.Bold)
             OutlinedTextField(text, { text = it }, Modifier.fillMaxWidth().heightIn(min = 110.dp),
                 placeholder = { Text(stringResource(R.string.add_links_placeholder)) }, shape = RoundedCornerShape(12.dp))
             Text(if (urls.isEmpty()) stringResource(R.string.add_links_none) else pluralStringResource(R.plurals.links_ready, urls.size, urls.size),
-                color = if (urls.isEmpty()) C.faint else C.green, fontSize = 13.sp)
+                color = if (urls.isEmpty()) C.faint else C.success, fontSize = 13.sp)
             DestinationChips(dest) { dest = it }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 SecondaryButton(stringResource(R.string.action_later), modifier = Modifier.weight(1f)) {
@@ -787,10 +798,12 @@ private fun AddSheet(onDismiss: () -> Unit) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SettingsSheet(s: Settings, onDismiss: () -> Unit) {
-    ModalBottomSheet(onDismiss, containerColor = C.sidebar) {
+    ModalBottomSheet(onDismiss, containerColor = C.sheet) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp)) {
             Text(stringResource(R.string.settings), fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            AppearanceSection(s)
+            HorizontalDivider(color = C.stroke)
             ModeCard()
             Stepper(stringResource(R.string.set_concurrent), s.maxConcurrent, 1..10) { Downloads.updateSettings(s.copy(maxConcurrent = it)) }
             Stepper(stringResource(R.string.set_connections), s.connections, 1..32) { Downloads.updateSettings(s.copy(connections = it)) }
@@ -813,7 +826,7 @@ private fun SettingsSheet(s: Settings, onDismiss: () -> Unit) {
                     Text(stringResource(R.string.set_organize_hint), color = C.muted, fontSize = 12.sp)
                 }
                 Switch(s.organize, { Downloads.updateSettings(s.copy(organize = it)) },
-                    colors = SwitchDefaults.colors(checkedTrackColor = C.violet))
+                    colors = SwitchDefaults.colors(checkedTrackColor = C.accentA))
             }
             Text(stringResource(R.string.set_location_hint), color = C.faint, fontSize = 12.sp)
             Toggle(stringResource(R.string.set_delete_ask), stringResource(R.string.set_delete_ask_hint), s.deleteAsk) {
@@ -899,7 +912,69 @@ internal fun Toggle(title: String, subtitle: String, value: Boolean, onChange: (
             Text(title, fontSize = 14.sp)
             Text(subtitle, color = C.muted, fontSize = 12.sp)
         }
-        Switch(value, onChange, colors = SwitchDefaults.colors(checkedTrackColor = C.violet))
+        Switch(value, onChange, colors = SwitchDefaults.colors(checkedTrackColor = C.accentA))
+    }
+}
+
+/** « Apparence » : Automatique puis les thèmes de docs/themes.json, appliqués à la volée. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun AppearanceSection(s: Settings) {
+    val ctx = LocalContext.current
+    val lang = androidx.compose.ui.platform.LocalConfiguration.current.locales[0].language
+    val themes = remember { Themes.all(ctx) }
+    val sysDark = androidx.compose.foundation.isSystemInDarkTheme()
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(stringResource(R.string.set_appearance), fontSize = 16.sp, fontWeight = FontWeight.Bold)
+        FlowRow(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            val auto = listOf(Themes.resolve(ctx, Themes.AUTO, false), Themes.resolve(ctx, Themes.AUTO, true))
+            ThemeTile(stringResource(R.string.theme_auto), if (sysDark) auto.reversed() else auto, s.theme == Themes.AUTO) {
+                Downloads.updateSettings(s.copy(theme = Themes.AUTO))
+            }
+            val mat = listOf(Themes.material(ctx, false), Themes.material(ctx, true))
+            ThemeTile("Material You", if (sysDark) mat.reversed() else mat, s.theme == Themes.MATERIAL) {
+                Downloads.updateSettings(s.copy(theme = Themes.MATERIAL))
+            }
+            themes.forEach { p ->
+                ThemeTile(p.name(lang), listOf(p), s.theme == p.id) { Downloads.updateSettings(s.copy(theme = p.id)) }
+            }
+        }
+    }
+}
+
+/** Vignette : mini-aperçu (fond, carte, barre en dégradé) ; « Automatique » montre ses deux thèmes côte à côte. */
+@Composable
+private fun ThemeTile(name: String, previews: List<Palette>, selected: Boolean, onClick: () -> Unit) {
+    val desc = stringResource(R.string.theme_cd, name)
+    Column(
+        Modifier.width(96.dp).clip(RoundedCornerShape(14.dp))
+            .border(if (selected) 2.dp else 1.dp, if (selected) C.accentA else C.stroke, RoundedCornerShape(14.dp))
+            .selectable(selected, role = androidx.compose.ui.semantics.Role.RadioButton, onClick = onClick)
+            .semantics(mergeDescendants = true) { contentDescription = desc }
+            .padding(6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Row(Modifier.fillMaxWidth().height(58.dp).clip(RoundedCornerShape(9.dp))) {
+            previews.forEach { p ->
+                Box(Modifier.weight(1f).fillMaxHeight().background(p.bg).padding(6.dp)) {
+                    Column(Modifier.fillMaxSize().clip(RoundedCornerShape(5.dp)).background(p.surface)
+                        .border(1.dp, p.stroke, RoundedCornerShape(5.dp)).padding(5.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Box(Modifier.fillMaxWidth(0.7f).height(4.dp).clip(CircleShape).background(p.text))
+                        Box(Modifier.fillMaxWidth(0.45f).height(3.dp).clip(CircleShape).background(p.muted))
+                        Spacer(Modifier.weight(1f))
+                        Box(Modifier.fillMaxWidth().height(5.dp).clip(CircleShape).background(p.flow))
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (selected) { Icon(Icons.Rounded.Check, null, tint = C.accentA, modifier = Modifier.size(13.dp)); Spacer(Modifier.width(3.dp)) }
+            Text(name, fontSize = 12.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        }
     }
 }
 
@@ -907,7 +982,7 @@ internal fun Toggle(title: String, subtitle: String, value: Boolean, onChange: (
 @Composable
 private fun ModeCard() {
     val root = remember { ModuleStatus.isActive() }
-    val color = if (root) C.green else C.cyan
+    val color = if (root) C.success else C.info
     Column(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(color.copy(alpha = 0.10f))
             .border(1.dp, color.copy(alpha = 0.3f), RoundedCornerShape(14.dp)).padding(14.dp),
@@ -929,7 +1004,7 @@ private fun ModeCard() {
 private fun Stepper(label: String, value: Int, range: IntRange, onChange: (Int) -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(label, fontSize = 14.sp, modifier = Modifier.weight(1f))
-        Row(Modifier.clip(CircleShape).background(Color.Black.copy(alpha = 0.25f)).border(1.dp, C.stroke, CircleShape).padding(4.dp),
+        Row(Modifier.clip(CircleShape).background(C.well).border(1.dp, C.stroke, CircleShape).padding(4.dp),
             verticalAlignment = Alignment.CenterVertically) {
             RoundIcon(Icons.Rounded.Remove, stringResource(R.string.cd_decrease)) { if (value > range.first) onChange(value - 1) }
             Text("$value", fontWeight = FontWeight.Bold, modifier = Modifier.width(40.dp),

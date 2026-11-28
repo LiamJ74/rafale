@@ -49,20 +49,23 @@ data class Settings(
     // suppression d'un téléchargement : demander, sinon appliquer le choix mémorisé
     val deleteAsk: Boolean = true,
     val deleteFiles: Boolean = false,
+    // apparence : id d'un thème de docs/themes.json, ou « auto » (suit le mode sombre du système)
+    val theme: String = "auto",
 ) {
     fun toJson() = JSONObject().put("maxConcurrent", maxConcurrent).put("connections", connections)
         .put("speedLimitKBs", speedLimitKBs).put("organize", organize)
         .put("seedRatio", seedRatio.toDouble()).put("seedMinutes", seedMinutes).put("uploadLimitKBs", uploadLimitKBs)
         .put("listenPort", listenPort).put("dht", dht).put("lsd", lsd).put("utp", utp).put("encryption", encryption)
         .put("maxPeers", maxPeers).put("extraTrackers", extraTrackers).put("sequentialDefault", sequentialDefault)
-        .put("deleteAsk", deleteAsk).put("deleteFiles", deleteFiles)
+        .put("deleteAsk", deleteAsk).put("deleteFiles", deleteFiles).put("theme", theme)
     companion object {
         fun from(o: JSONObject) = Settings(o.optInt("maxConcurrent", 3), o.optInt("connections", 8),
             o.optInt("speedLimitKBs", 0), o.optBoolean("organize", false),
             o.optDouble("seedRatio", 0.0).toFloat(), o.optInt("seedMinutes", 0), o.optInt("uploadLimitKBs", 0),
             o.optInt("listenPort", 0), o.optBoolean("dht", true), o.optBoolean("lsd", true), o.optBoolean("utp", true),
             o.optInt("encryption", 1), o.optInt("maxPeers", 200), o.optBoolean("extraTrackers", true),
-            o.optBoolean("sequentialDefault", false), o.optBoolean("deleteAsk", true), o.optBoolean("deleteFiles", false))
+            o.optBoolean("sequentialDefault", false), o.optBoolean("deleteAsk", true), o.optBoolean("deleteFiles", false),
+            o.optString("theme", "auto"))
     }
 }
 

@@ -257,3 +257,9 @@
 "Garder le fichier" = "Keep File";
 "Secret introuvable dans le Trousseau (accès refusé ?) : ouvre le stockage et enregistre-le à nouveau" = "Secret not found in the Keychain (access denied?): open the storage and save it again";
 "Téléchargé puis envoyé vers %@" = "Downloaded, then sent to %@";
+
+/* thèmes */
+"Apparence" = "Appearance";
+"Thème" = "Theme";
+"Automatique" = "Automatic";
+"Suit le mode clair ou sombre du système" = "Follows the system light or dark mode";

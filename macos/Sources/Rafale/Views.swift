@@ -58,11 +58,11 @@ enum StatusFilter: String, CaseIterable, Hashable {
     }
     var color: Color {
         switch self {
-        case .all: return Theme.violet
-        case .downloading: return Theme.cyan
-        case .completed: return Theme.green
-        case .paused: return Theme.amber
-        case .failed: return Theme.red
+        case .all: return Theme.accent
+        case .downloading: return Theme.info
+        case .completed: return Theme.success
+        case .paused: return Theme.warning
+        case .failed: return Theme.danger
         }
     }
 }
@@ -126,7 +126,10 @@ extension Store {
 struct ContentView: View {
     @EnvironmentObject var store: Store
     @EnvironmentObject var cloud: Cloud
-    @State private var nav: Nav = .status(.all)
+    // RAFALE_SCREEN=stats|settings : écran de départ pour les captures (avec RAFALE_SUPPORT_DIR)
+    private static let screen = ProcessInfo.processInfo.environment["RAFALE_SCREEN"]
+    @State private var nav: Nav = ContentView.screen == "stats" ? .stats : .status(.all)
+    @Environment(\.openSettings) private var openSettings
     @State private var sendSelection = false
     @State private var query = ""
     @FocusState private var searchFocused: Bool
@@ -148,12 +151,12 @@ struct ContentView: View {
         }
         .background(Backdrop())
         .foregroundStyle(Theme.text)
-        .preferredColorScheme(.dark)
         .sheet(isPresented: $store.showAdd) { AddView().environmentObject(store) }
         .sheet(isPresented: $store.showExtensionHelp) { ExtensionHelp() }
         .sheet(isPresented: $sendSelection) { SendToSheet(items: store.selectedItems).environmentObject(cloud) }
         .frame(minWidth: 860, minHeight: 540)
         .onChange(of: nav) { store.selectedDone = [] }
+        .onAppear { if Self.screen == "settings" { openSettings() } }
         .onChange(of: store.focusSearch) { if store.focusSearch { searchFocused = true; store.focusSearch = false } }
     }
 
@@ -202,8 +205,8 @@ struct ContentView: View {
             }
         }
         .padding(.horizontal, 10).frame(width: 220, height: 32)
-        .background(Color.black.opacity(0.25), in: Capsule())
-        .overlay(Capsule().strokeBorder(searchFocused ? Theme.violet.opacity(0.6) : Theme.stroke))
+        .background(Theme.field, in: Capsule())
+        .overlay(Capsule().strokeBorder(searchFocused ? Theme.accent.opacity(0.6) : Theme.stroke))
         .help("Rechercher (⌘F)")
     }
 
@@ -246,7 +249,7 @@ struct Sidebar: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 9) {
                 RoundedRectangle(cornerRadius: 7, style: .continuous).fill(Theme.flow)
-                    .overlay(Image(systemName: "chevron.down.2").font(.system(size: 11, weight: .heavy)).foregroundStyle(.white))
+                    .overlay(Image(systemName: "chevron.down.2").font(.system(size: 11, weight: .heavy)).foregroundStyle(Theme.onAccent))
                     .frame(width: 24, height: 24)
                 Text("Rafale").font(.system(size: 15, weight: .bold))
             }
@@ -265,9 +268,9 @@ struct Sidebar: View {
                                count: store.entries(.category(c)).count, selected: nav == .category(c)) { nav = .category(c) }
                     }
                     sectionTitle("Suivi").padding(.top, 14)
-                    NavRow(icon: "icloud.and.arrow.up.fill", color: Theme.cyan, title: String(localized: "Cloud"),
+                    NavRow(icon: "icloud.and.arrow.up.fill", color: Theme.info, title: String(localized: "Cloud"),
                            count: cloud.activeCount > 0 ? cloud.activeCount : cloud.uploads.count, selected: nav == .cloud) { nav = .cloud }
-                    NavRow(icon: "chart.bar.xaxis", color: Theme.violet, title: String(localized: "Statistiques"),
+                    NavRow(icon: "chart.bar.xaxis", color: Theme.accent, title: String(localized: "Statistiques"),
                            count: nil, selected: nav == .stats) { nav = .stats }
                     Rectangle().fill(Theme.stroke).frame(height: 1).padding(.vertical, 12).padding(.horizontal, 8)
                     NavRow(icon: "puzzlepiece.extension.fill", color: Theme.muted, title: String(localized: "Extension navigateur"),
@@ -315,7 +318,7 @@ struct NavRowLabel: View {
         .background(RoundedRectangle(cornerRadius: 8, style: .continuous)
             .fill(selected ? Theme.selected : hover ? Theme.surface : .clear))
         .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous)
-            .strokeBorder(selected ? Theme.violet.opacity(0.35) : .clear))
+            .strokeBorder(selected ? Theme.accent.opacity(0.35) : .clear))
         .contentShape(Rectangle())
         .onHover { hover = $0 }
         .animation(.easeOut(duration: 0.15), value: hover)
@@ -328,7 +331,7 @@ struct SpeedCard: View {
         let parts = splitSpeed(store.totalSpeed)
         VStack(alignment: .leading, spacing: 6) {
             HStack {
-                Circle().fill(store.activeCount > 0 ? Theme.green : Theme.faint).frame(width: 7, height: 7)
+                Circle().fill(store.activeCount > 0 ? Theme.success : Theme.faint).frame(width: 7, height: 7)
                 Text("Vitesse").font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.muted)
                 Spacer()
                 Text("\(store.activeCount) actifs")
@@ -355,9 +358,9 @@ struct SpeedCard: View {
             .buttonStyle(.plain)
         }
         .padding(14)
-        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.white.opacity(0.04)))
+        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Theme.surface))
         .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous)
-            .strokeBorder(LinearGradient(colors: [Theme.violet.opacity(0.5), Theme.cyan.opacity(0.25)],
+            .strokeBorder(LinearGradient(colors: [Theme.accent.opacity(0.5), Theme.accentB.opacity(0.25)],
                                          startPoint: .topLeading, endPoint: .bottomTrailing)))
     }
 
@@ -380,7 +383,7 @@ struct RowShell<Content: View>: View {
             .background(RoundedRectangle(cornerRadius: 12, style: .continuous)
                 .fill(selected ? Theme.selected : hover ? Theme.surfaceHover : Theme.surface))
             .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .strokeBorder(selected ? Theme.violet.opacity(0.45) : Theme.stroke))
+                .strokeBorder(selected ? Theme.accent.opacity(0.45) : Theme.stroke))
             .onHover { hover = $0 }
             .animation(.easeOut(duration: 0.15), value: hover)
     }
@@ -395,7 +398,7 @@ struct RoundIconButton: View {
         Button { Task { await action() } } label: {
             Image(systemName: icon).font(.system(size: 11, weight: .bold)).foregroundStyle(tint)
                 .frame(width: 28, height: 28)
-                .background(Circle().fill(hover ? Color.white.opacity(0.12) : Color.white.opacity(0.06)))
+                .background(Circle().fill(hover ? Theme.veil(0.12) : Theme.veil(0.06)))
         }
         .buttonStyle(.plain).help(help).onHover { hover = $0 }
     }
@@ -418,7 +421,7 @@ struct JobRow: View {
                         trailingStat
                     }
                     FlowBar(value: job.progress, tint: tint, indeterminate: job.isHLS && job.status == "active")
-                    Text(detail).font(.system(size: 11)).foregroundStyle(job.status == "error" ? Theme.red : Theme.muted)
+                    Text(detail).font(.system(size: 11)).foregroundStyle(job.status == "error" ? Theme.danger : Theme.muted)
                         .monospacedDigit().lineLimit(1)
                 }
                 actions
@@ -440,12 +443,12 @@ struct JobRow: View {
                 if !job.isHLS {
                     Text("\(Int(job.progress * 100)) %").font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.muted)
                 }
-                Text(fmtSpeed(job.speed)).font(.system(size: 13, weight: .bold, design: .rounded)).foregroundStyle(Theme.cyan)
+                Text(fmtSpeed(job.speed)).font(.system(size: 13, weight: .bold, design: .rounded)).foregroundStyle(Theme.info)
             }
             .monospacedDigit()
-        case "paused": badge("En pause", Theme.amber)
-        case "waiting": badge("En attente", Theme.faint)
-        case "error": badge("Échec", Theme.red)
+        case "paused": badge("En pause", Theme.warning)
+        case "waiting": badge("En attente", Theme.info)
+        case "error": badge("Échec", Theme.danger)
         default: EmptyView()
         }
     }
@@ -458,9 +461,9 @@ struct JobRow: View {
 
     private var tint: AnyShapeStyle {
         switch job.status {
-        case "error": return AnyShapeStyle(Theme.red)
-        case "paused": return AnyShapeStyle(Theme.amber)
-        case "waiting": return AnyShapeStyle(Color.white.opacity(0.25))
+        case "error": return AnyShapeStyle(Theme.danger)
+        case "paused": return AnyShapeStyle(Theme.warning)
+        case "waiting": return AnyShapeStyle(Theme.faint)
         default: return AnyShapeStyle(Theme.flow)
         }
     }
@@ -471,9 +474,9 @@ struct JobRow: View {
             case "active", "waiting":
                 if !job.isHLS { RoundIconButton(icon: "pause.fill", help: "Suspendre") { await store.pause(job) } }
             case "paused":
-                RoundIconButton(icon: "play.fill", help: "Reprendre", tint: Theme.cyan) { await store.resume(job) }
+                RoundIconButton(icon: "play.fill", help: "Reprendre", tint: Theme.info) { await store.resume(job) }
             case "error":
-                RoundIconButton(icon: "arrow.clockwise", help: "Réessayer", tint: Theme.cyan) { await store.retry(job) }
+                RoundIconButton(icon: "arrow.clockwise", help: "Réessayer", tint: Theme.info) { await store.retry(job) }
             default: EmptyView()
             }
             if job.isTorrent && !job.isMetadata && job.total > 0 {
@@ -537,7 +540,7 @@ struct TorrentFilesSheet: View {
                 Text("\(picked.count)/\(files.count) · \(fmtBytes(picked.reduce(0) { $0 + $1.length }))")
                     .font(.system(size: 12)).foregroundStyle(Theme.muted).monospacedDigit()
             }
-            .buttonStyle(.plain).foregroundStyle(Theme.violet).font(.system(size: 12, weight: .semibold))
+            .buttonStyle(.plain).foregroundStyle(Theme.accent).font(.system(size: 12, weight: .semibold))
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 2) {
                     ForEach($files) { $f in
@@ -564,7 +567,7 @@ struct TorrentFilesSheet: View {
             }
         }
         .padding(22).frame(width: 520)
-        .background(Backdrop()).foregroundStyle(Theme.text).preferredColorScheme(.dark)
+        .background(Backdrop()).foregroundStyle(Theme.text)
         .task { files = await store.torrentFiles(job); loaded = true }
     }
 }
@@ -587,10 +590,10 @@ struct DoneRow: View {
                     Text(item.name).font(.system(size: 13, weight: .semibold)).lineLimit(1).truncationMode(.middle)
                     HStack(spacing: 6) {
                         if let s = remote {
-                            Image(systemName: s.kind.icon).font(.system(size: 10)).foregroundStyle(Theme.cyan)
+                            Image(systemName: s.kind.icon).font(.system(size: 10)).foregroundStyle(Theme.info)
                             Text("\(s.displayName)  ·  \(fmtBytes(item.size))  ·  \(item.date.formatted(date: .abbreviated, time: .shortened))")
                         } else {
-                            Image(systemName: "checkmark.circle.fill").font(.system(size: 10)).foregroundStyle(Theme.green)
+                            Image(systemName: "checkmark.circle.fill").font(.system(size: 10)).foregroundStyle(Theme.success)
                             Text("\(fmtBytes(item.size))  ·  \(item.date.formatted(date: .abbreviated, time: .shortened))")
                         }
                     }
@@ -603,7 +606,7 @@ struct DoneRow: View {
                 Spacer()
                 if let s = remote {
                     RoundIconButton(icon: s.kind.shareable ? "link" : "doc.on.doc",
-                                    help: s.kind.shareable ? "Copier le lien" : "Copier le chemin distant", tint: Theme.cyan) { copyRemote() }
+                                    help: s.kind.shareable ? "Copier le lien" : "Copier le chemin distant", tint: Theme.info) { copyRemote() }
                 } else {
                     RoundIconButton(icon: "arrow.up.forward", help: "Ouvrir") { open() }
                     RoundIconButton(icon: "folder.fill", help: "Afficher dans le Finder") { reveal(item.path) }
@@ -655,15 +658,15 @@ struct EmptyHero: View {
     var body: some View {
         VStack(spacing: 18) {
             ZStack {
-                Circle().fill(Theme.violet.opacity(0.18)).frame(width: 170, height: 170).blur(radius: 40)
+                Circle().fill(Theme.accent.opacity(0.18)).frame(width: 170, height: 170).blur(radius: 40)
                 ForEach(0..<3) { i in
-                    Circle().strokeBorder(Theme.violet.opacity(0.18 - Double(i) * 0.05), lineWidth: 1)
+                    Circle().strokeBorder(Theme.accent.opacity(0.18 - Double(i) * 0.05), lineWidth: 1)
                         .frame(width: 130 + CGFloat(i) * 46, height: 130 + CGFloat(i) * 46)
                 }
                 RoundedRectangle(cornerRadius: 26, style: .continuous).fill(Theme.flow)
                     .frame(width: 92, height: 92)
-                    .overlay(Image(systemName: "chevron.down.2").font(.system(size: 36, weight: .heavy)).foregroundStyle(.white))
-                    .shadow(color: Theme.violet.opacity(0.5), radius: 24, y: 8)
+                    .overlay(Image(systemName: "chevron.down.2").font(.system(size: 36, weight: .heavy)).foregroundStyle(Theme.onAccent))
+                    .shadow(color: Theme.glow(0.5), radius: 24, y: 8)
             }
             .frame(height: 230)
             Text("Ajoute ton premier lien").font(.system(size: 22, weight: .bold))
@@ -734,7 +737,7 @@ struct FatalBanner: View {
     let message: String
     var body: some View {
         HStack(spacing: 10) {
-            Image(systemName: "exclamationmark.octagon.fill").foregroundStyle(Theme.red)
+            Image(systemName: "exclamationmark.octagon.fill").foregroundStyle(Theme.danger)
             Text(message).font(.system(size: 13))
             Spacer()
             if Aria2.binary == nil {
@@ -742,8 +745,8 @@ struct FatalBanner: View {
             }
         }
         .padding(12)
-        .background(Theme.red.opacity(0.12), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Theme.red.opacity(0.3)))
+        .background(Theme.danger.opacity(0.12), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Theme.danger.opacity(0.3)))
     }
 }
 
@@ -751,7 +754,7 @@ struct StatusBar: View {
     @EnvironmentObject var store: Store
     var body: some View {
         HStack(spacing: 12) {
-            Circle().fill(store.activeCount > 0 ? Theme.green : Theme.faint).frame(width: 6, height: 6)
+            Circle().fill(store.activeCount > 0 ? Theme.success : Theme.faint).frame(width: 6, height: 6)
             Text("\(store.activeCount) en cours  ·  \(store.waitingCount) en attente  ·  \(fmtSpeed(store.totalSpeed))")
                 .monospacedDigit()
             Text(store.settings.speedLimitKBs.map { String(localized: "limite \(fmtBytes(Int64($0) * 1024))/s") }
@@ -763,7 +766,7 @@ struct StatusBar: View {
         }
         .font(.system(size: 11)).foregroundStyle(Theme.muted)
         .padding(.horizontal, 16).frame(height: 30)
-        .background(Color.black.opacity(0.25))
+        .background(Theme.field)
         .overlay(alignment: .top) { Rectangle().fill(Theme.stroke).frame(height: 1) }
     }
 }
@@ -781,7 +784,6 @@ struct SheetChrome<Content: View>: View {
         .padding(22)
         .background(Theme.sidebar)
         .foregroundStyle(Theme.text)
-        .preferredColorScheme(.dark)
     }
 }
 
@@ -790,7 +792,7 @@ struct FieldBox<Content: View>: View {
     var body: some View {
         content
             .padding(10)
-            .background(Color.black.opacity(0.25), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+            .background(Theme.field, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).strokeBorder(Theme.stroke))
     }
 }
@@ -822,7 +824,7 @@ struct AddView: View {
                 if let s = cloud.storage(UUID(uuidString: dest) ?? UUID()) {
                     RemoteDestination(storage: s)
                 } else {
-                    Image(systemName: "folder.fill").foregroundStyle(Theme.violet)
+                    Image(systemName: "folder.fill").foregroundStyle(Theme.accent)
                     Text(dir).lineLimit(1).truncationMode(.middle).foregroundStyle(Theme.muted)
                     Spacer()
                     Button("Changer…") { if let d = chooseFolder(dir) { dir = d } }.buttonStyle(SecondaryButtonStyle())
@@ -837,7 +839,7 @@ struct AddView: View {
             }
             HStack {
                 (urls.isEmpty ? Text("Aucun lien valide") : Text("\(urls.count) liens prêts"))
-                    .font(.system(size: 12)).foregroundStyle(urls.isEmpty ? Theme.faint : Theme.green)
+                    .font(.system(size: 12)).foregroundStyle(urls.isEmpty ? Theme.faint : Theme.success)
                 Spacer()
                 Button("Annuler") { dismiss() }.buttonStyle(SecondaryButtonStyle()).keyboardShortcut(.cancelAction)
                 Button("Plus tard") { start(paused: true) }.buttonStyle(SecondaryButtonStyle()).disabled(urls.isEmpty)
@@ -900,7 +902,7 @@ struct ExtensionHelp: View {
 
     private func step(_ n: Int, _ t: LocalizedStringKey) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
-            Text("\(n)").font(.system(size: 11, weight: .bold)).foregroundStyle(.white)
+            Text("\(n)").font(.system(size: 11, weight: .bold)).foregroundStyle(Theme.onAccent)
                 .frame(width: 20, height: 20).background(Theme.flow, in: Circle())
             Text(t)
         }

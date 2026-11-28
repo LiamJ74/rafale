@@ -257,3 +257,9 @@
 "Garder le fichier" = "Garder le fichier";
 "Secret introuvable dans le Trousseau (accès refusé ?) : ouvre le stockage et enregistre-le à nouveau" = "Secret introuvable dans le Trousseau (accès refusé ?) : ouvre le stockage et enregistre-le à nouveau";
 "Téléchargé puis envoyé vers %@" = "Téléchargé puis envoyé vers %@";
+
+/* thèmes */
+"Apparence" = "Apparence";
+"Thème" = "Thème";
+"Automatique" = "Automatique";
+"Suit le mode clair ou sombre du système" = "Suit le mode clair ou sombre du système";

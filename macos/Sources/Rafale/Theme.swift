@@ -1,33 +1,121 @@
+import AppKit
+import Observation
 import SwiftUI
 
-enum Theme {
-    static let bg = Color(red: 0.043, green: 0.043, blue: 0.067)
-    static let sidebar = Color(red: 0.063, green: 0.059, blue: 0.098)
-    static let surface = Color.white.opacity(0.035)
-    static let surfaceHover = Color.white.opacity(0.065)
-    static let selected = Color(red: 0.49, green: 0.42, blue: 1.0).opacity(0.16)
-    static let stroke = Color.white.opacity(0.08)
-    static let text = Color.white.opacity(0.93)
-    static let muted = Color.white.opacity(0.62)      // ≈ 7:1 sur le fond
-    static let faint = Color.white.opacity(0.45)      // libellés secondaires courts
-    static let violet = Color(red: 0.55, green: 0.45, blue: 1.0)
-    static let cyan = Color(red: 0.30, green: 0.80, blue: 0.98)
-    static let amber = Color(red: 1.0, green: 0.76, blue: 0.29)
-    static let red = Color(red: 1.0, green: 0.42, blue: 0.45)
-    static let green = Color(red: 0.36, green: 0.86, blue: 0.58)
-    static var flow: LinearGradient {
-        LinearGradient(colors: [violet, cyan], startPoint: .leading, endPoint: .trailing)
+/// Une palette de docs/themes.json (source unique, copiée dans Contents/Resources par make-app.sh).
+struct Palette: Decodable, Identifiable {
+    let id: String, names: [String: String], dark: Bool
+    let bg, glow, surface, stroke, text, muted, faint, accentA, accentB, onAccent, success, warning, danger, info: Color
+    let sidebar, surfaceHover: Color         // dérivés : mélanges bg/surface/text
+
+    private enum K: String, CodingKey {
+        case id, name, dark, bg, glow, surface, stroke, text, muted, faint, accentA, accentB, onAccent, success, warning, danger, info
     }
+    init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: K.self)
+        func rgb(_ k: K) throws -> [Double] {
+            let v = UInt32(try c.decode(String.self, forKey: k).dropFirst(), radix: 16) ?? 0
+            return [Double(v >> 16 & 255) / 255, Double(v >> 8 & 255) / 255, Double(v & 255) / 255]
+        }
+        func col(_ x: [Double]) -> Color { Color(.sRGB, red: x[0], green: x[1], blue: x[2]) }
+        func mix(_ a: [Double], _ b: [Double], _ t: Double) -> Color { col(zip(a, b).map { $0 + ($1 - $0) * t }) }
+        id = try c.decode(String.self, forKey: .id)
+        names = try c.decode([String: String].self, forKey: .name)
+        dark = try c.decode(Bool.self, forKey: .dark)
+        bg = col(try rgb(.bg)); glow = col(try rgb(.glow)); surface = col(try rgb(.surface))
+        stroke = col(try rgb(.stroke)); text = col(try rgb(.text)); muted = col(try rgb(.muted))
+        faint = col(try rgb(.faint)); accentA = col(try rgb(.accentA)); accentB = col(try rgb(.accentB))
+        onAccent = col(try rgb(.onAccent)); success = col(try rgb(.success)); warning = col(try rgb(.warning))
+        danger = col(try rgb(.danger)); info = col(try rgb(.info))
+        sidebar = mix(try rgb(.bg), try rgb(.surface), 0.5)
+        surfaceHover = mix(try rgb(.surface), try rgb(.text), 0.05)
+    }
+
+    /// Nom dans la langue de l'app (fr/en/es/pt), anglais sinon.
+    var name: String { names[Bundle.main.preferredLocalizations.first ?? "en"] ?? names["en"] ?? id }
+    var flow: LinearGradient { LinearGradient(colors: [accentA, accentB], startPoint: .leading, endPoint: .trailing) }
 }
 
-/// Fond sombre avec deux halos de couleur discrets.
+/// Thème actif. @Observable : toute vue qui lit `Theme.x` se redessine quand il change.
+@Observable
+final class Themes {
+    static let shared = Themes()
+    static let all: [Palette] = {
+        struct File: Decodable { let themes: [Palette] }
+        guard let u = Bundle.main.url(forResource: "themes", withExtension: "json"),
+              let d = try? Data(contentsOf: u), let f = try? JSONDecoder().decode(File.self, from: d), !f.themes.isEmpty
+        else { fatalError("themes.json absent ou invalide dans Contents/Resources (voir make-app.sh)") }
+        return f.themes
+    }()
+
+    /// "auto" (suit le système : sombre → nuit, clair → clair) ou l'id d'un thème.
+    var choice = "auto" { didSet { if choice != oldValue { apply() } } }
+    private(set) var systemDark = true
+    @ObservationIgnored private var kvo: NSKeyValueObservation?
+
+    var palette: Palette {
+        let id = choice == "auto" ? (systemDark ? "nuit" : "clair") : choice
+        return Self.all.first { $0.id == id } ?? Self.all[0]
+    }
+
+    private init() { apply() }
+
+    /// Apparence AppKit de toute l'app (fenêtres SwiftUI, réglages, panneau de capture, menus, alertes).
+    private func apply() {
+        guard let app = NSApp else { return }
+        if choice == "auto" {
+            app.appearance = nil
+            systemDark = Self.isDark(app.effectiveAppearance)
+        } else {
+            app.appearance = NSAppearance(named: palette.dark ? .darkAqua : .aqua)
+        }
+        // en auto, NSApp.appearance = nil : effectiveAppearance suit le système et change en direct
+        if kvo == nil {
+            kvo = app.observe(\.effectiveAppearance) { [weak self] app, _ in
+                let dark = Self.isDark(app.effectiveAppearance)
+                DispatchQueue.main.async { if let self, self.choice == "auto" { self.systemDark = dark } }
+            }
+        }
+    }
+    private static func isDark(_ a: NSAppearance) -> Bool { a.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua }
+}
+
+/// Jetons du thème actif, plus quelques dérivés pour les fonds de champs, survols et halos.
+enum Theme {
+    static var p: Palette { Themes.shared.palette }
+    static var bg: Color { p.bg }
+    static var sidebar: Color { p.sidebar }
+    static var surface: Color { p.surface }
+    static var surfaceHover: Color { p.surfaceHover }
+    static var stroke: Color { p.stroke }
+    static var text: Color { p.text }
+    static var muted: Color { p.muted }
+    static var faint: Color { p.faint }
+    static var accent: Color { p.accentA }
+    static var accentB: Color { p.accentB }
+    static var onAccent: Color { p.onAccent }
+    static var success: Color { p.success }
+    static var warning: Color { p.warning }
+    static var danger: Color { p.danger }
+    static var info: Color { p.info }
+    static var flow: LinearGradient { p.flow }
+    static var selected: Color { p.accentA.opacity(0.16) }
+    /// Champ, compteur, barre d'état : creusé dans le fond (sombre) ou légèrement grisé (clair).
+    static var field: Color { p.dark ? p.bg.opacity(0.6) : p.text.opacity(0.045) }
+    /// Voile neutre (survol de bouton rond, rail de barre) : dérivé du texte, donc visible en clair comme en sombre.
+    static func veil(_ o: Double) -> Color { p.text.opacity(o) }
+    /// Halo coloré, atténué en clair (pas d'ombre lourde sur fond blanc).
+    static func glow(_ o: Double) -> Color { p.accentA.opacity(p.dark ? o : o * 0.4) }
+}
+
+/// Fond avec deux halos discrets teintés par `glow`.
 struct Backdrop: View {
     var body: some View {
         ZStack {
             Theme.bg
-            RadialGradient(colors: [Theme.violet.opacity(0.22), .clear], center: .topLeading,
+            RadialGradient(colors: [Theme.p.glow, Theme.p.glow.opacity(0)], center: .topLeading,
                            startRadius: 0, endRadius: 520)
-            RadialGradient(colors: [Theme.cyan.opacity(0.10), .clear], center: .trailing,
+            RadialGradient(colors: [Theme.p.glow.opacity(0.5), Theme.p.glow.opacity(0)], center: .trailing,
                            startRadius: 0, endRadius: 460)
         }
         .ignoresSafeArea()
@@ -62,13 +150,13 @@ enum Category: String, CaseIterable, Identifiable {
     }
     var color: Color {
         switch self {
-        case .video: return Color(red: 1.0, green: 0.45, blue: 0.50)
-        case .music: return Theme.cyan
-        case .document: return Theme.amber
-        case .archive: return Theme.violet
-        case .app: return Color(red: 0.45, green: 0.62, blue: 1.0)
-        case .image: return Theme.green
-        case .other: return Color.white.opacity(0.7)
+        case .video: return Theme.danger
+        case .music: return Theme.info
+        case .document: return Theme.warning
+        case .archive: return Theme.accent
+        case .app: return Theme.accentB
+        case .image: return Theme.success
+        case .other: return Theme.muted
         }
     }
     private var exts: Set<String> {
@@ -109,10 +197,10 @@ struct PrimaryButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.system(size: 13, weight: .semibold))
-            .foregroundStyle(.white)
+            .foregroundStyle(Theme.onAccent)
             .padding(.horizontal, 14).padding(.vertical, 8)
             .background(Theme.flow, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
-            .shadow(color: Theme.violet.opacity(0.35), radius: 10, y: 3)
+            .shadow(color: Theme.glow(0.35), radius: 10, y: 3)
             .opacity(configuration.isPressed ? 0.8 : 1)
     }
 }
@@ -140,7 +228,7 @@ struct FlowBar: View {
     var body: some View {
         GeometryReader { g in
             ZStack(alignment: .leading) {
-                Capsule().fill(Color.white.opacity(0.07))
+                Capsule().fill(Theme.veil(0.07))
                 if indeterminate {
                     Capsule().fill(tint)
                         .frame(width: g.size.width * 0.3)
@@ -153,7 +241,7 @@ struct FlowBar: View {
                 } else {
                     Capsule().fill(tint)
                         .frame(width: max(6, g.size.width * min(1, max(0, value))))
-                        .shadow(color: Theme.violet.opacity(0.45), radius: 6)
+                        .shadow(color: Theme.glow(0.45), radius: 6)
                         .animation(reduceMotion ? nil : .easeOut(duration: 0.25), value: value)
                 }
             }
@@ -179,14 +267,14 @@ struct Sparkline: View {
                     pts.forEach { p.addLine(to: $0) }
                     p.addLine(to: CGPoint(x: g.size.width, y: g.size.height))
                 }
-                .fill(LinearGradient(colors: [Theme.violet.opacity(0.35), .clear], startPoint: .top, endPoint: .bottom))
+                .fill(LinearGradient(colors: [Theme.accent.opacity(0.35), .clear], startPoint: .top, endPoint: .bottom))
                 Path { p in
                     guard let f = pts.first else { return }
                     p.move(to: f); pts.dropFirst().forEach { p.addLine(to: $0) }
                 }
                 .stroke(Theme.flow, style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
                 if let last = pts.last {
-                    Circle().fill(Theme.cyan).frame(width: 6, height: 6).position(last)
+                    Circle().fill(Theme.accentB).frame(width: 6, height: 6).position(last)
                 }
             }
         }

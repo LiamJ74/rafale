@@ -84,10 +84,10 @@ fun StatsScreen(wide: Boolean) {
         }
 
         val tiles = listOf<@Composable (Modifier) -> Unit>(
-            { StatTile(stringResource(R.string.stats_volume), fmtBytes(total), Icons.Rounded.Download, C.cyan, it) },
-            { StatTile(stringResource(R.string.stats_files), "${items.size}", Icons.Rounded.FileCopy, C.violet, it) },
-            { StatTile(stringResource(R.string.stats_per_day), fmtBytes(total / days), Icons.Rounded.CalendarMonth, C.amber, it) },
-            { StatTile(stringResource(R.string.stats_biggest), big?.let { b -> fmtBytes(b.size) } ?: "–", Icons.Rounded.EmojiEvents, C.green, it, big?.name) },
+            { StatTile(stringResource(R.string.stats_volume), fmtBytes(total), Icons.Rounded.Download, C.info, it) },
+            { StatTile(stringResource(R.string.stats_files), "${items.size}", Icons.Rounded.FileCopy, C.accentA, it) },
+            { StatTile(stringResource(R.string.stats_per_day), fmtBytes(total / days), Icons.Rounded.CalendarMonth, C.warning, it) },
+            { StatTile(stringResource(R.string.stats_biggest), big?.let { b -> fmtBytes(b.size) } ?: "–", Icons.Rounded.EmojiEvents, C.success, it, big?.name) },
         )
         if (wide) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { tiles.forEach { it(Modifier.weight(1f)) } }
         else tiles.chunked(2).forEach { row -> Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { row.forEach { it(Modifier.weight(1f)) } } }
@@ -135,6 +135,7 @@ private fun BarChart(series: List<Day>, byVolume: Boolean, selected: Int?, onTap
     val dayFmt = remember(series.size) { SimpleDateFormat(if (series.size == 7) "EEE" else "d MMM", Locale.getDefault()) }
     val values = series.map { if (byVolume) it.bytes.toFloat() else it.count.toFloat() }
     val max = (values.maxOrNull() ?: 0f).coerceAtLeast(1f)
+    val p = C
     Canvas(Modifier.fillMaxSize().pointerInput(series.size) {
         detectTapGestures { p -> onTap(((p.x / size.width) * series.size).toInt().coerceIn(0, series.size - 1)) }
     }) {
@@ -143,7 +144,7 @@ private fun BarChart(series: List<Day>, byVolume: Boolean, selected: Int?, onTap
         // repères horizontaux + valeur max
         for (i in 0..3) {
             val y = top + (bottom - top) * i / 3f
-            drawLine(C.stroke, Offset(0f, y), Offset(size.width, y), 1f)
+            drawLine(p.stroke, Offset(0f, y), Offset(size.width, y), 1f)
         }
         drawText(measurer, if (byVolume) fmtBytes(max.toLong()) else "${max.toInt()}", Offset(0f, 0f), label)
         val slot = size.width / series.size
@@ -153,10 +154,10 @@ private fun BarChart(series: List<Day>, byVolume: Boolean, selected: Int?, onTap
             if (v <= 0f) return@forEachIndexed
             val h = (bottom - top) * v / max
             val x = slot * i + (slot - w) / 2
-            drawRoundRect(Brush.verticalGradient(listOf(C.cyan, C.violet), bottom - h, bottom), Offset(x, bottom - h), Size(w, h),
+            drawRoundRect(Brush.verticalGradient(listOf(p.accentB, p.accentA), bottom - h, bottom), Offset(x, bottom - h), Size(w, h),
                 CornerRadius(r, r), alpha = if (selected == null || selected == i) 1f else 0.45f)
         }
-        selected?.let { drawRect(Color.White.copy(alpha = 0.06f), Offset(slot * it, top), Size(slot, bottom - top)) }
+        selected?.let { drawRect(p.tint, Offset(slot * it, top), Size(slot, bottom - top)) }
         // étiquettes de dates
         val step = when (series.size) { 7 -> 1; 30 -> 5; else -> 15 }
         for (i in series.indices step step) {
@@ -169,15 +170,16 @@ private fun BarChart(series: List<Day>, byVolume: Boolean, selected: Int?, onTap
 
 @Composable
 private fun Donut(slices: List<Slice>, byVolume: Boolean, total: Long, count: Int, modifier: Modifier) {
+    val colors = slices.map { it.cat.color }
     Box(modifier, contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
             val sum = slices.sumOf { if (byVolume) it.bytes.toDouble() else it.count.toDouble() }.coerceAtLeast(1.0)
             val stroke = size.minDimension * 0.17f
             val inset = stroke / 2
             var a = -90f
-            for (s in slices) {
+            slices.forEachIndexed { i, s ->
                 val sweep = (360.0 * (if (byVolume) s.bytes.toDouble() else s.count.toDouble()) / sum).toFloat()
-                if (sweep > 0f) drawArc(s.cat.color, a + 1f, (sweep - 2f).coerceAtLeast(0.5f), false, Offset(inset, inset),
+                if (sweep > 0f) drawArc(colors[i], a + 1f, (sweep - 2f).coerceAtLeast(0.5f), false, Offset(inset, inset),
                     Size(size.width - stroke, size.height - stroke), style = Stroke(stroke, cap = StrokeCap.Butt))
                 a += sweep
             }
@@ -203,7 +205,7 @@ private fun LegendRow(s: Slice, total: Long, count: Int, byVolume: Boolean) {
                     modifier = Modifier.width(44.dp), textAlign = androidx.compose.ui.text.style.TextAlign.End)
             }
             Spacer(Modifier.height(5.dp))
-            Box(Modifier.fillMaxWidth().height(4.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.06f))) {
+            Box(Modifier.fillMaxWidth().height(4.dp).clip(CircleShape).background(C.tint)) {
                 Box(Modifier.fillMaxWidth(p.coerceAtLeast(0.01f)).fillMaxHeight().clip(CircleShape).background(s.cat.color))
             }
         }
@@ -236,11 +238,11 @@ private fun Panel(title: String, content: @Composable ColumnScope.() -> Unit) {
 
 @Composable
 private fun <T> Segmented(options: List<Pair<T, String>>, value: T, onChange: (T) -> Unit) {
-    Row(Modifier.clip(CircleShape).background(Color.Black.copy(alpha = 0.25f)).border(1.dp, C.stroke, CircleShape).padding(3.dp)) {
+    Row(Modifier.clip(CircleShape).background(C.well).border(1.dp, C.stroke, CircleShape).padding(3.dp)) {
         options.forEach { (v, t) ->
             val on = v == value
-            Text(t, fontSize = 12.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal, color = if (on) C.text else C.muted,
-                modifier = Modifier.clip(CircleShape).background(if (on) C.violet.copy(alpha = 0.2f) else Color.Transparent)
+            Text(t, fontSize = 12.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal, color = if (on) C.onAccent else C.muted,
+                modifier = Modifier.clip(CircleShape).then(if (on) Modifier.background(C.flow) else Modifier)
                     .clickable { onChange(v) }.padding(horizontal = 11.dp, vertical = 6.dp))
         }
     }

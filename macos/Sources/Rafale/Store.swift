@@ -23,6 +23,7 @@ struct AppSettings: Codable, Equatable {
     var extraTrackers = ""
     var defaultStorage = ""             // id d'un stockage « téléchargement direct », vide = dossier local
     var removeChoice = ""               // retirer un téléchargement : "" = demander, "keep" = garder le fichier, "delete"
+    var theme = "auto"                  // "auto" (suit le système) ou id d'un thème de docs/themes.json
 
     init() {}
     /// Champs absents des anciens settings.json → valeur par défaut (le Codable synthétisé échouerait).
@@ -38,6 +39,7 @@ struct AppSettings: Codable, Equatable {
         forceEncryption = v(.forceEncryption, z.forceEncryption); maxPeers = v(.maxPeers, z.maxPeers)
         uploadLimitKBs = v(.uploadLimitKBs, z.uploadLimitKBs); extraTrackers = v(.extraTrackers, z.extraTrackers)
         defaultStorage = v(.defaultStorage, z.defaultStorage); removeChoice = v(.removeChoice, z.removeChoice)
+        theme = v(.theme, z.theme)
     }
 
     var limitArg: String { speedLimitKBs.map { "\($0)K" } ?? "0" }
@@ -540,6 +542,7 @@ final class Store: ObservableObject {
 
     private func settingsChanged(_ old: AppSettings) {
         guard settings != old else { return }
+        Themes.shared.choice = settings.theme
         try? JSONEncoder().encode(settings).write(to: settingsURL)
         guard ready else { return }
         Task {

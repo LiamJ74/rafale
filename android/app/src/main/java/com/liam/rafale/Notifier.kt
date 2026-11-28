@@ -8,6 +8,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.graphics.drawable.Icon
+import androidx.compose.ui.graphics.toArgb
 import androidx.core.content.FileProvider
 import java.io.File
 
@@ -22,6 +23,9 @@ object Notifier {
         nm.createNotificationChannel(NotificationChannel(CH_PROGRESS, c.getString(R.string.ch_progress), NotificationManager.IMPORTANCE_LOW))
         nm.createNotificationChannel(NotificationChannel(CH_DONE, c.getString(R.string.ch_done), NotificationManager.IMPORTANCE_DEFAULT))
     }
+
+    /** Couleur d'accent des notifications : accentA du thème choisi. */
+    private fun accent(c: Context) = runCatching { com.liam.rafale.ui.Themes.current(c).accentA.toArgb() }.getOrDefault(0)
 
     private fun openApp(c: Context) = PendingIntent.getActivity(c, 0,
         Intent(c, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE)
@@ -45,7 +49,7 @@ object Notifier {
             ups > 0 -> ""
             else -> c.getString(R.string.notif_ready)
         }.let { if (ups > 0) listOf(it, c.resources.getQuantityString(R.plurals.notif_uploads, ups, ups)).filter(String::isNotEmpty).joinToString(" · ") else it }
-        return Notification.Builder(c, CH_PROGRESS)
+        return Notification.Builder(c, CH_PROGRESS).setColor(accent(c))
             .setSmallIcon(android.R.drawable.stat_sys_download)
             .setContentTitle(c.getString(R.string.app_name)).setContentText(text)
             .setGroup(GROUP).setGroupSummary(true)
@@ -78,7 +82,7 @@ object Notifier {
                     if (i.total > 0) c.getString(R.string.size_of, fmtBytes(i.done), fmtBytes(i.total)) else fmtBytes(i.done))
                 else -> c.getString(R.string.status_queued)
             }
-            val b = Notification.Builder(c, CH_PROGRESS)
+            val b = Notification.Builder(c, CH_PROGRESS).setColor(accent(c))
                 .setSmallIcon(if (i.status == Status.ACTIVE) android.R.drawable.stat_sys_download else android.R.drawable.ic_media_pause)
                 .setContentTitle(i.name)
                 .setContentText(text)
@@ -126,7 +130,7 @@ object Notifier {
             val pct = (u.progress * 100).toInt()
             val text = if (u.state == UState.QUEUED) c.getString(R.string.status_queued)
                        else u.error ?: c.getString(R.string.size_of, fmtBytes(u.sent), fmtBytes(u.size))
-            nm.notify(upId(u.id), Notification.Builder(c, CH_PROGRESS)
+            nm.notify(upId(u.id), Notification.Builder(c, CH_PROGRESS).setColor(accent(c))
                 .setSmallIcon(android.R.drawable.stat_sys_upload)
                 .setContentTitle(c.getString(R.string.notif_uploading, u.name, where))
                 .setContentText(text)
@@ -146,14 +150,14 @@ object Notifier {
 
     fun uploadDone(c: Context, u: Upload, where: String) {
         c.getSystemService(NotificationManager::class.java).notify(upId(u.id),
-            Notification.Builder(c, CH_DONE).setSmallIcon(android.R.drawable.stat_sys_upload_done)
+            Notification.Builder(c, CH_DONE).setColor(accent(c)).setSmallIcon(android.R.drawable.stat_sys_upload_done)
                 .setContentTitle(c.getString(R.string.notif_upload_done)).setContentText("${u.name} → $where")
                 .setAutoCancel(true).setContentIntent(openApp(c)).build())
     }
 
     fun uploadFailed(c: Context, u: Upload, message: String) {
         c.getSystemService(NotificationManager::class.java).notify(upId(u.id),
-            Notification.Builder(c, CH_DONE).setSmallIcon(android.R.drawable.stat_notify_error)
+            Notification.Builder(c, CH_DONE).setColor(accent(c)).setSmallIcon(android.R.drawable.stat_notify_error)
                 .setContentTitle(c.getString(R.string.notif_upload_failed, u.name)).setContentText(message)
                 .addAction(action(c, ActionReceiver.UPLOAD_RETRY, u.id, c.getString(R.string.action_retry), android.R.drawable.ic_popup_sync))
                 .setAutoCancel(true).setContentIntent(openApp(c)).build())
@@ -170,7 +174,7 @@ object Notifier {
                     .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK),
                 PendingIntent.FLAG_IMMUTABLE)
         }
-        val b = Notification.Builder(c, CH_DONE)
+        val b = Notification.Builder(c, CH_DONE).setColor(accent(c))
             .setSmallIcon(android.R.drawable.stat_sys_download_done)
             .setContentTitle(c.getString(R.string.notif_done)).setContentText("${t.name} · ${fmtBytes(t.total)}")
             .setAutoCancel(true).setContentIntent(open ?: openApp(c))
@@ -180,7 +184,7 @@ object Notifier {
 
     fun failed(c: Context, t: Task) {
         c.getSystemService(NotificationManager::class.java).notify(t.id.hashCode(),
-            Notification.Builder(c, CH_DONE).setSmallIcon(android.R.drawable.stat_notify_error)
+            Notification.Builder(c, CH_DONE).setColor(accent(c)).setSmallIcon(android.R.drawable.stat_notify_error)
                 .setContentTitle(c.getString(R.string.notif_failed, t.name)).setContentText(t.error ?: c.getString(R.string.error_generic))
                 .addAction(action(c, ActionReceiver.RESUME, t.id, c.getString(R.string.action_retry), android.R.drawable.ic_popup_sync))
                 .setAutoCancel(true).setContentIntent(openApp(c)).build())

@@ -54,10 +54,10 @@ struct CloudRow: View {
                     }
                     HStack(spacing: 6) {
                         Image(systemName: storage?.kind.icon ?? "icloud")
-                            .font(.system(size: 10)).foregroundStyle(Theme.cyan)
+                            .font(.system(size: 10)).foregroundStyle(Theme.info)
                         Text(detail).lineLimit(1).truncationMode(.middle)
                     }
-                    .font(.system(size: 11)).foregroundStyle(upload.state == .failed ? Theme.red : Theme.muted)
+                    .font(.system(size: 11)).foregroundStyle(upload.state == .failed ? Theme.danger : Theme.muted)
                     .monospacedDigit()
                 }
                 actions
@@ -89,11 +89,11 @@ struct CloudRow: View {
     @ViewBuilder private var stateBadge: some View {
         switch upload.state {
         case .uploading where storage?.kind.reportsProgress == false:
-            badge("Envoi…", Theme.cyan)
+            badge("Envoi…", Theme.info)
         case .uploading:
-            Text("\(Int(upload.progress * 100)) %").font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.cyan).monospacedDigit()
-        case .done: badge("Envoyé", Theme.green)
-        case .failed: badge("Échec", Theme.red)
+            Text("\(Int(upload.progress * 100)) %").font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.info).monospacedDigit()
+        case .done: badge("Envoyé", Theme.success)
+        case .failed: badge("Échec", Theme.danger)
         }
     }
 
@@ -106,8 +106,8 @@ struct CloudRow: View {
     @ViewBuilder private var actions: some View {
         HStack(spacing: 6) {
             switch upload.state {
-            case .done: RoundIconButton(icon: shareable ? "link" : "doc.on.doc", help: linkTitle, tint: Theme.cyan) { copyLink() }
-            case .failed: RoundIconButton(icon: "arrow.clockwise", help: "Réessayer", tint: Theme.cyan) { cloud.retry(upload) }
+            case .done: RoundIconButton(icon: shareable ? "link" : "doc.on.doc", help: linkTitle, tint: Theme.info) { copyLink() }
+            case .failed: RoundIconButton(icon: "arrow.clockwise", help: "Réessayer", tint: Theme.info) { cloud.retry(upload) }
             case .uploading: EmptyView()
             }
             RoundIconButton(icon: "xmark", help: "Retirer de la liste") { cloud.forget(upload) }
@@ -173,9 +173,9 @@ struct SendToSheet: View {
 struct StorageGlyph: View {
     let kind: CloudStorage.Kind
     var body: some View {
-        RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Theme.cyan.opacity(0.14))
+        RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Theme.info.opacity(0.14))
             .overlay(Image(systemName: kind.icon)
-                .font(.system(size: 10, weight: .semibold)).foregroundStyle(Theme.cyan))
+                .font(.system(size: 10, weight: .semibold)).foregroundStyle(Theme.info))
             .frame(width: 22, height: 22)
     }
 }
@@ -188,7 +188,7 @@ struct CloudSettingsCard: View {
     @State private var editing: CloudStorage?
 
     var body: some View {
-        SettingsCard(title: "Stockages cloud", icon: "icloud.fill", tint: Theme.cyan) {
+        SettingsCard(title: "Stockages cloud", icon: "icloud.fill", tint: Theme.info) {
             if cloud.storages.isEmpty {
                 Text("Envoie tes téléchargements vers un bucket S3 (AWS, Cloudflare R2, Backblaze B2, MinIO…) ou un serveur WebDAV.")
                     .font(.system(size: 11)).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
@@ -200,7 +200,7 @@ struct CloudSettingsCard: View {
                         Text(s.displayName).font(.system(size: 13))
                         Text(s.direct ? "\(s.kindTitle)  ·  " + String(localized: "téléchargement direct")
                              : s.autoUpload ? "\(s.kindTitle)  ·  " + String(localized: "envoi automatique") : s.kindTitle)
-                            .font(.system(size: 11)).foregroundStyle(s.autoUpload || s.direct ? Theme.green : Theme.muted)
+                            .font(.system(size: 11)).foregroundStyle(s.autoUpload || s.direct ? Theme.success : Theme.muted)
                     }
                     Spacer()
                     Button("Modifier") { editing = s }.buttonStyle(SecondaryButtonStyle())
@@ -308,11 +308,11 @@ struct StorageEditor: View {
                         } else {
                             secretField("Mot de passe")
                             SettingRow("FTPS (TLS explicite obligatoire)") {
-                                Toggle("", isOn: $storage.ftps).toggleStyle(.switch).tint(Theme.violet).labelsHidden()
+                                Toggle("", isOn: $storage.ftps).toggleStyle(.switch).tint(Theme.accent).labelsHidden()
                             }
                             if storage.ftps {
                                 SettingRow("Accepter un certificat auto-signé", "À réserver à ton propre serveur (NAS).") {
-                                    Toggle("", isOn: $storage.insecureTLS).toggleStyle(.switch).tint(Theme.red).labelsHidden()
+                                    Toggle("", isOn: $storage.insecureTLS).toggleStyle(.switch).tint(Theme.danger).labelsHidden()
                                 }
                             }
                         }
@@ -340,7 +340,7 @@ struct StorageEditor: View {
                             ForEach(Category.allCases) { c in categoryChip(c) }
                         }
                         SettingRow("Supprimer le fichier local après envoi", "Seulement une fois l'envoi réussi.") {
-                            Toggle("", isOn: $storage.deleteLocal).toggleStyle(.switch).tint(Theme.red).labelsHidden()
+                            Toggle("", isOn: $storage.deleteLocal).toggleStyle(.switch).tint(Theme.danger).labelsHidden()
                         }
                     }
                 }
@@ -353,7 +353,7 @@ struct StorageEditor: View {
                     Image(systemName: r.ok ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
                     Text(r.text).lineLimit(3).fixedSize(horizontal: false, vertical: true)
                 }
-                .font(.system(size: 12)).foregroundStyle(r.ok ? Theme.green : Theme.red)
+                .font(.system(size: 12)).foregroundStyle(r.ok ? Theme.success : Theme.danger)
             }
             HStack {
                 if !isNew {
@@ -408,11 +408,11 @@ struct StorageEditor: View {
                 IconTile(category: c, size: 20)
                 Text(c.title).font(.system(size: 12))
                 Spacer(minLength: 0)
-                if on { Image(systemName: "checkmark").font(.system(size: 10, weight: .bold)).foregroundStyle(Theme.violet) }
+                if on { Image(systemName: "checkmark").font(.system(size: 10, weight: .bold)).foregroundStyle(Theme.accent) }
             }
             .padding(5)
-            .background(on ? Theme.selected : Color.black.opacity(0.2), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(on ? Theme.violet.opacity(0.4) : .clear))
+            .background(on ? Theme.selected : Theme.field, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(on ? Theme.accent.opacity(0.4) : .clear))
         }
         .buttonStyle(.plain)
     }

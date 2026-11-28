@@ -25,6 +25,9 @@
     <string name="action_pause_all">Tout suspendre</string>
     <string name="action_resume_all">Tout reprendre</string>
     <string name="settings">Réglages</string>
+    <string name="set_appearance">Apparence</string>
+    <string name="theme_auto">Automatique</string>
+    <string name="theme_cd">Thème %1$s</string>
     <string name="storage_banner">Autorise l\'accès aux fichiers pour enregistrer dans Téléchargements/Rafale</string>
     <string name="action_allow">Autoriser</string>
     <string name="clipboard_link_copied">Lien copié</string>

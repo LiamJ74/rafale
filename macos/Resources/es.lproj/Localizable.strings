@@ -257,3 +257,9 @@
 "Garder le fichier" = "Conservar archivo";
 "Secret introuvable dans le Trousseau (accès refusé ?) : ouvre le stockage et enregistre-le à nouveau" = "Secreto no encontrado en el Llavero (¿acceso denegado?): abre el almacenamiento y guárdalo de nuevo";
 "Téléchargé puis envoyé vers %@" = "Se descarga y se envía a %@";
+
+/* thèmes */
+"Apparence" = "Apariencia";
+"Thème" = "Tema";
+"Automatique" = "Automático";
+"Suit le mode clair ou sombre du système" = "Sigue el modo claro u oscuro del sistema";

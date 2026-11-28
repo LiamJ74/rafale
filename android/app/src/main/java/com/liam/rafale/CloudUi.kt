@@ -45,9 +45,9 @@ val Kind.icon: ImageVector get() = when (this) {
 
 @Composable
 fun StorageGlyph(kind: Kind, size: Int = 26) {
-    Box(Modifier.size(size.dp).clip(RoundedCornerShape((size * 0.28f).dp)).background(C.cyan.copy(alpha = 0.14f)),
+    Box(Modifier.size(size.dp).clip(RoundedCornerShape((size * 0.28f).dp)).background(C.info.copy(alpha = 0.14f)),
         contentAlignment = Alignment.Center) {
-        Icon(kind.icon, null, tint = C.cyan, modifier = Modifier.size((size * 0.55f).dp))
+        Icon(kind.icon, null, tint = C.info, modifier = Modifier.size((size * 0.55f).dp))
     }
 }
 
@@ -87,7 +87,7 @@ fun CloudScreen(wide: Boolean) {
                             Column {
                                 Text(s.displayName.ifBlank { s.kind.title }, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                                 Text("${s.kind.title}  ·  ${modeLabel(s.mode)}", fontSize = 11.sp,
-                                    color = if (s.mode == Mode.MANUAL) C.muted else C.green)
+                                    color = if (s.mode == Mode.MANUAL) C.muted else C.success)
                             }
                         }
                     }
@@ -119,17 +119,17 @@ fun CloudScreen(wide: Boolean) {
 private fun AddStorageChip(onPick: (Kind) -> Unit) {
     var menu by remember { mutableStateOf(false) }
     Box {
-        Row(Modifier.clip(RoundedCornerShape(14.dp)).background(C.violet.copy(alpha = 0.14f))
-            .border(1.dp, C.violet.copy(alpha = 0.4f), RoundedCornerShape(14.dp)).clickable { menu = true }
+        Row(Modifier.clip(RoundedCornerShape(14.dp)).background(C.accentA.copy(alpha = 0.14f))
+            .border(1.dp, C.accentA.copy(alpha = 0.4f), RoundedCornerShape(14.dp)).clickable { menu = true }
             .padding(horizontal = 14.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Rounded.Add, null, tint = C.violet, modifier = Modifier.size(18.dp))
+            Icon(Icons.Rounded.Add, null, tint = C.accentA, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(6.dp))
-            Text(stringResource(R.string.cloud_add_storage), fontSize = 14.sp, color = C.violet, fontWeight = FontWeight.SemiBold)
+            Text(stringResource(R.string.cloud_add_storage), fontSize = 14.sp, color = C.accentA, fontWeight = FontWeight.SemiBold)
         }
         DropdownMenu(menu, { menu = false }) {
             Kind.entries.forEach { k ->
                 DropdownMenuItem({ Text(stringResource(kindTitle(k))) }, { menu = false; onPick(k) },
-                    leadingIcon = { Icon(k.icon, null, tint = C.cyan) })
+                    leadingIcon = { Icon(k.icon, null, tint = C.info) })
             }
         }
     }
@@ -175,11 +175,11 @@ private fun CloudRow(u: UploadItem, storages: List<Storage>) {
                     overflow = TextOverflow.MiddleEllipsis, modifier = Modifier.weight(1f, fill = false))
                 Spacer(Modifier.width(8.dp))
                 when (u.state) {
-                    UState.UPLOADING -> Text(stringResource(R.string.percent, (u.progress * 100).toInt()), color = C.cyan,
+                    UState.UPLOADING -> Text(stringResource(R.string.percent, (u.progress * 100).toInt()), color = C.info,
                         fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                    UState.QUEUED -> Badge(stringResource(R.string.status_queued), C.faint)
-                    UState.DONE -> Badge(stringResource(R.string.cloud_sent), C.green)
-                    UState.FAILED -> Badge(stringResource(R.string.status_failed), C.red)
+                    UState.QUEUED -> Badge(stringResource(R.string.status_queued), C.info)
+                    UState.DONE -> Badge(stringResource(R.string.cloud_sent), C.success)
+                    UState.FAILED -> Badge(stringResource(R.string.status_failed), C.danger)
                 }
             }
             if (u.state == UState.UPLOADING || u.state == UState.QUEUED) {
@@ -188,17 +188,17 @@ private fun CloudRow(u: UploadItem, storages: List<Storage>) {
             }
             Spacer(Modifier.height(6.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                s?.let { Icon(it.kind.icon, null, tint = C.cyan, modifier = Modifier.size(12.dp)); Spacer(Modifier.width(5.dp)) }
-                Text(detail, fontSize = 12.sp, color = if (u.state == UState.FAILED) C.red else C.muted, maxLines = 2,
+                s?.let { Icon(it.kind.icon, null, tint = C.info, modifier = Modifier.size(12.dp)); Spacer(Modifier.width(5.dp)) }
+                Text(detail, fontSize = 12.sp, color = if (u.state == UState.FAILED) C.danger else C.muted, maxLines = 2,
                     overflow = TextOverflow.Ellipsis)
             }
         }
         Spacer(Modifier.width(8.dp))
         when (u.state) {
-            UState.DONE -> RoundIcon(Icons.Rounded.Link, stringResource(R.string.menu_copy_link), C.cyan) {
+            UState.DONE -> RoundIcon(Icons.Rounded.Link, stringResource(R.string.menu_copy_link), C.info) {
                 Cloud.link(u.id)?.let { copyText(ctx, it) }
             }
-            UState.FAILED -> RoundIcon(Icons.Rounded.Refresh, stringResource(R.string.action_retry), C.cyan) { Cloud.retry(u.id) }
+            UState.FAILED -> RoundIcon(Icons.Rounded.Refresh, stringResource(R.string.action_retry), C.info) { Cloud.retry(u.id) }
             else -> RoundIcon(Icons.Rounded.Close, stringResource(R.string.notif_cancel)) { Cloud.forget(u.id) }
         }
         Box {
@@ -209,7 +209,7 @@ private fun CloudRow(u: UploadItem, storages: List<Storage>) {
                 })
                 if (u.state == UState.FAILED) DropdownMenuItem({ Text(stringResource(R.string.action_retry)) }, { menu = false; Cloud.retry(u.id) })
                 if (u.state == UState.DONE || u.state == UState.FAILED) DropdownMenuItem(
-                    { Text(stringResource(R.string.cloud_delete_remote), color = C.red) }, { menu = false; deleteRemote() })
+                    { Text(stringResource(R.string.cloud_delete_remote), color = C.danger) }, { menu = false; deleteRemote() })
                 DropdownMenuItem({ Text(stringResource(R.string.menu_remove)) }, { menu = false; Cloud.forget(u.id) })
             }
         }
@@ -223,7 +223,7 @@ private fun CloudRow(u: UploadItem, storages: List<Storage>) {
 fun SendToSheet(item: Item, onDismiss: () -> Unit) {
     val storages by Cloud.storages.collectAsState()
     val picked = remember { mutableStateListOf<String>().apply { if (storages.size == 1) add(storages[0].id) } }
-    ModalBottomSheet(onDismiss, containerColor = C.sidebar) {
+    ModalBottomSheet(onDismiss, containerColor = C.sheet) {
         Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(stringResource(R.string.send_to_title), fontSize = 18.sp, fontWeight = FontWeight.Bold)
             Text("${item.name} · ${fmtBytes(item.total)}", fontSize = 13.sp, color = C.muted, maxLines = 1, overflow = TextOverflow.MiddleEllipsis)
@@ -235,7 +235,7 @@ fun SendToSheet(item: Item, onDismiss: () -> Unit) {
                 val on = s.id in picked
                 Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { if (on) picked.remove(s.id) else picked.add(s.id) }
                     .padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(on, { if (it) picked.add(s.id) else picked.remove(s.id) }, colors = CheckboxDefaults.colors(checkedColor = C.violet))
+                    Checkbox(on, { if (it) picked.add(s.id) else picked.remove(s.id) }, colors = CheckboxDefaults.colors(checkedColor = C.accentA))
                     StorageGlyph(s.kind, 22)
                     Spacer(Modifier.width(10.dp))
                     Text(s.displayName, fontSize = 14.sp, modifier = Modifier.weight(1f))
@@ -286,7 +286,7 @@ fun StorageEditor(initial: Storage, onDismiss: () -> Unit) {
     }
     val okText = stringResource(R.string.cloud_test_ok)
 
-    ModalBottomSheet(onDismiss, containerColor = C.sidebar, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    ModalBottomSheet(onDismiss, containerColor = C.sheet, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 28.dp).imePadding(),
             verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -336,7 +336,7 @@ fun StorageEditor(initial: Storage, onDismiss: () -> Unit) {
                                 Text(stringResource(R.string.f_host_key), fontSize = 14.sp)
                                 Text(fp ?: stringResource(R.string.f_host_key_none), fontSize = 11.sp, color = C.muted)
                             }
-                            if (fp != null) TextButton({ s = s.copy(hostKey = null) }) { Text(stringResource(R.string.f_host_key_forget), color = C.amber) }
+                            if (fp != null) TextButton({ s = s.copy(hostKey = null) }) { Text(stringResource(R.string.f_host_key_forget), color = C.warning) }
                         }
                     }
                 }
@@ -368,9 +368,9 @@ fun StorageEditor(initial: Storage, onDismiss: () -> Unit) {
 
             result?.let { (ok, text) ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(if (ok) Icons.Rounded.CheckCircle else Icons.Rounded.Warning, null, tint = if (ok) C.green else C.red, modifier = Modifier.size(16.dp))
+                    Icon(if (ok) Icons.Rounded.CheckCircle else Icons.Rounded.Warning, null, tint = if (ok) C.success else C.danger, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text(text, fontSize = 13.sp, color = if (ok) C.green else C.red)
+                    Text(text, fontSize = 13.sp, color = if (ok) C.success else C.danger)
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -391,11 +391,11 @@ fun StorageEditor(initial: Storage, onDismiss: () -> Unit) {
                 }
             }
             if (!isNew) {
-                if (!confirmDelete) TextButton({ confirmDelete = true }) { Text(stringResource(R.string.cloud_remove_storage), color = C.red) }
+                if (!confirmDelete) TextButton({ confirmDelete = true }) { Text(stringResource(R.string.cloud_remove_storage), color = C.danger) }
                 else Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(stringResource(R.string.cloud_remove_storage_confirm), fontSize = 13.sp, modifier = Modifier.weight(1f))
                     TextButton({ confirmDelete = false }) { Text(stringResource(R.string.notif_cancel), color = C.muted) }
-                    TextButton({ Cloud.remove(initial); onDismiss() }) { Text(stringResource(R.string.cloud_remove_storage), color = C.red) }
+                    TextButton({ Cloud.remove(initial); onDismiss() }) { Text(stringResource(R.string.cloud_remove_storage), color = C.danger) }
                 }
             }
         }
