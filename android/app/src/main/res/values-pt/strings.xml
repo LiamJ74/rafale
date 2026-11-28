@@ -332,4 +332,7 @@
     <string name="remote_folder">Pasta no armazenamento</string>
     <string name="set_download_dir">Pasta de download</string>
     <string name="folder_reset">Padrão</string>
+    <string name="dest_section_phone">No telefone</string>
+    <string name="dest_section_cloud">Armazenamento na nuvem</string>
+    <string name="folder_other_hint">Escolher uma pasta</string>
 </resources>

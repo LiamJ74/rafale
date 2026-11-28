@@ -332,4 +332,7 @@
     <string name="remote_folder">Carpeta en el almacenamiento</string>
     <string name="set_download_dir">Carpeta de descargas</string>
     <string name="folder_reset">Predeterminada</string>
+    <string name="dest_section_phone">En el teléfono</string>
+    <string name="dest_section_cloud">Almacenamiento en la nube</string>
+    <string name="folder_other_hint">Elegir una carpeta</string>
 </resources>

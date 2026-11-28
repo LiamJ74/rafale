@@ -324,4 +324,7 @@
     <string name="remote_folder">Folder in storage</string>
     <string name="set_download_dir">Download folder</string>
     <string name="folder_reset">Default</string>
+    <string name="dest_section_phone">On this phone</string>
+    <string name="dest_section_cloud">Cloud storage</string>
+    <string name="folder_other_hint">Pick a folder</string>
 </resources>

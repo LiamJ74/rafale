@@ -347,4 +347,7 @@
     <string name="remote_folder">Dossier dans le stockage</string>
     <string name="set_download_dir">Dossier de téléchargement</string>
     <string name="folder_reset">Par défaut</string>
+    <string name="dest_section_phone">Sur le téléphone</string>
+    <string name="dest_section_cloud">Stockages cloud</string>
+    <string name="folder_other_hint">Choisir un dossier</string>
 </resources>

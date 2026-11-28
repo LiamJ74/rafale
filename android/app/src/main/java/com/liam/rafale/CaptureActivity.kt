@@ -1,5 +1,8 @@
 package com.liam.rafale
 
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.foundation.BorderStroke
 import android.content.Intent
 import android.os.Bundle
 import android.os.Environment
@@ -199,18 +202,24 @@ private fun CaptureCard(c: Capture, waiting: Int, onAll: (launch: (Capture) -> U
                         Spacer(Modifier.weight(1f))
                         Text(pluralStringResource(R.plurals.connections, settings.connections, settings.connections), color = C.faint, fontSize = 12.sp)
                     }
-                    DropdownMenu(destMenu, { destMenu = false }) {
-                        DropdownMenuItem({ Text(defaultLabel) }, { dest = null; dir = null; destMenu = false },
-                            leadingIcon = { Icon(Icons.Rounded.Folder, null, tint = C.accentA) })
+                    DropdownMenu(destMenu, { destMenu = false }, Modifier.width(300.dp),
+                        shape = RoundedCornerShape(18.dp), containerColor = C.surface,
+                        border = BorderStroke(1.dp, C.stroke), shadowElevation = 12.dp) {
+                        MenuSection(stringResource(R.string.dest_section_phone))
+                        DestItem(Icons.Rounded.Folder, C.accentA, defaultLabel, shortPath(Downloads.baseDir),
+                            target == null && dir == null) { dest = null; dir = null; destMenu = false }
                         settings.recentDirs.filter { it != Downloads.baseDir }.forEach { p ->
-                            DropdownMenuItem({ Text(shortPath(p), maxLines = 1, overflow = TextOverflow.Ellipsis) }, { dest = null; dir = p; destMenu = false },
-                                leadingIcon = { Icon(Icons.Rounded.History, null, tint = C.accentA) })
+                            DestItem(Icons.Rounded.History, C.accentA, p.trimEnd('/').substringAfterLast('/'), shortPath(p),
+                                target == null && dir == p) { dest = null; dir = p; destMenu = false }
                         }
-                        DropdownMenuItem({ Text(stringResource(R.string.folder_other)) }, { destMenu = false; pick() },
-                            leadingIcon = { Icon(Icons.Rounded.CreateNewFolder, null, tint = C.accentA) })
-                        targets.forEach { s ->
-                            DropdownMenuItem({ Text(s.displayName) }, { dest = s.id; destMenu = false },
-                                leadingIcon = { Icon(s.kind.icon, null, tint = C.info) })
+                        DestItem(Icons.Rounded.CreateNewFolder, C.accentA, stringResource(R.string.folder_other),
+                            stringResource(R.string.folder_other_hint), false) { destMenu = false; pick() }
+                        if (targets.isNotEmpty()) {
+                            HorizontalDivider(Modifier.padding(vertical = 6.dp, horizontal = 14.dp), color = C.stroke)
+                            MenuSection(stringResource(R.string.dest_section_cloud))
+                            targets.forEach { s ->
+                                DestItem(s.kind.icon, C.info, s.displayName, s.kind.title, target?.id == s.id) { dest = s.id; destMenu = false }
+                            }
                         }
                     }
                 }
@@ -234,6 +243,32 @@ private fun CaptureCard(c: Capture, waiting: Int, onAll: (launch: (Capture) -> U
                 PrimaryButton(stringResource(R.string.action_download), Icons.Rounded.Download, Modifier.weight(1.3f)) { start(paused = false) }
             }
         }
+    }
+}
+
+@Composable
+private fun MenuSection(title: String) =
+    Text(title.uppercase(), color = C.faint, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.6.sp,
+        modifier = Modifier.padding(start = 18.dp, top = 10.dp, bottom = 4.dp))
+
+/** Ligne du menu de destination : pastille d'icône, titre, sous-titre, coche si sélectionnée. */
+@Composable
+private fun DestItem(icon: ImageVector, tint: Color, title: String, subtitle: String, selected: Boolean, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 6.dp).clip(RoundedCornerShape(12.dp))
+            .background(if (selected) tint.copy(alpha = 0.10f) else Color.Transparent)
+            .clickable(onClick = onClick).padding(horizontal = 10.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(34.dp).clip(RoundedCornerShape(10.dp)).background(tint.copy(alpha = 0.14f)), contentAlignment = Alignment.Center) {
+            Icon(icon, null, tint = tint, modifier = Modifier.size(18.dp))
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, color = C.text, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(subtitle, color = C.muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        if (selected) Icon(Icons.Rounded.Check, null, tint = tint, modifier = Modifier.size(18.dp))
     }
 }
 
