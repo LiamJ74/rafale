@@ -1,0 +1,41 @@
+{
+  "extDescription": {
+    "message": "Envoie tes téléchargements vers Rafale, le gestionnaire de téléchargement pour macOS et Windows."
+  },
+  "menuDownload": {
+    "message": "Télécharger avec Rafale"
+  },
+  "connecting": {
+    "message": "Connexion à l'app…"
+  },
+  "connected": {
+    "message": "● Connectée à Rafale"
+  },
+  "notFound": {
+    "message": "● Rafale introuvable — lance l'app une fois"
+  },
+  "intercept": {
+    "message": "Intercepter les téléchargements"
+  },
+  "fromSize": {
+    "message": "à partir de"
+  },
+  "megabytes": {
+    "message": "Mo"
+  },
+  "streamsTitle": {
+    "message": "Vidéos détectées sur cette page"
+  },
+  "noStreams": {
+    "message": "Aucun flux .m3u8 vu. Lance la vidéo puis rouvre ce menu."
+  },
+  "download": {
+    "message": "Télécharger"
+  },
+  "sent": {
+    "message": "Envoyé ✓"
+  },
+  "failed": {
+    "message": "Échec"
+  }
+}

@@ -1,0 +1,41 @@
+{
+  "extDescription": {
+    "message": "Send your downloads to Rafale, the download manager for macOS and Windows."
+  },
+  "menuDownload": {
+    "message": "Download with Rafale"
+  },
+  "connecting": {
+    "message": "Connecting to the app…"
+  },
+  "connected": {
+    "message": "● Connected to Rafale"
+  },
+  "notFound": {
+    "message": "● Rafale not found — open the app once"
+  },
+  "intercept": {
+    "message": "Intercept downloads"
+  },
+  "fromSize": {
+    "message": "from"
+  },
+  "megabytes": {
+    "message": "MB"
+  },
+  "streamsTitle": {
+    "message": "Videos detected on this page"
+  },
+  "noStreams": {
+    "message": "No .m3u8 stream seen yet. Play the video, then reopen this menu."
+  },
+  "download": {
+    "message": "Download"
+  },
+  "sent": {
+    "message": "Sent ✓"
+  },
+  "failed": {
+    "message": "Failed"
+  }
+}
