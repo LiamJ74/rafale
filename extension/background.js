@@ -1,4 +1,37 @@
 const HOST = "com.liamj74.rafale";
+importScripts("themes.js");
+
+// Icône de la barre d'outils aux couleurs du thème choisi (« auto » garde l'icône d'origine :
+// le service worker ne voit pas le mode clair/sombre du système).
+function iconFor(th, n) {
+  const c = new OffscreenCanvas(n, n), g = c.getContext("2d"), k = n / 32;
+  const grad = g.createLinearGradient(0, 0, n, n);
+  grad.addColorStop(0, th.accentA);
+  grad.addColorStop(1, th.accentB);
+  g.fillStyle = grad;
+  g.beginPath();
+  g.roundRect(1 * k, 1 * k, 30 * k, 30 * k, 7 * k);
+  g.fill();
+  g.strokeStyle = th.onAccent;
+  g.lineWidth = 3.4 * k;
+  g.lineCap = g.lineJoin = "round";
+  for (const [y, a] of [[9.5, 0.55], [16, 1]]) {
+    g.globalAlpha = a;
+    g.beginPath();
+    g.moveTo(9.5 * k, y * k);
+    g.lineTo(16 * k, (y + 6.5) * k);
+    g.lineTo(22.5 * k, y * k);
+    g.stroke();
+  }
+  return g.getImageData(0, 0, n, n);
+}
+function applyIcon(id) {
+  const th = RAFALE_THEMES[id];
+  if (!th) return chrome.action.setIcon({ path: { 16: "icons/icon16.png", 32: "icons/icon32.png" } });
+  chrome.action.setIcon({ imageData: { 16: iconFor(th, 16), 32: iconFor(th, 32) } });
+}
+chrome.storage.local.get("theme").then(({ theme }) => applyIcon(theme));
+chrome.storage.onChanged.addListener((ch) => { if (ch.theme) applyIcon(ch.theme.newValue); });
 
 chrome.runtime.onInstalled.addListener(() => {
   chrome.contextMenus.create({

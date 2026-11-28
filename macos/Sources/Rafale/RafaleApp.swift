@@ -39,6 +39,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         c.delegate = self
         c.requestAuthorization(options: [.alert, .sound]) { _, _ in }
         NativeHost.install()
+        MainActor.assumeIsolated { Themes.shared.updateDockIcon() }
         // une seule fois : Rafale devient l'app par défaut des liens magnet (modifiable ensuite)
         if !UserDefaults.standard.bool(forKey: "magnetHandlerSet") {
             LSSetDefaultHandlerForURLScheme("magnet" as CFString, "com.LiamJ74.rafale" as CFString)

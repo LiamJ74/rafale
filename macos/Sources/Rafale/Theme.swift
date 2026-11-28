@@ -50,8 +50,15 @@ final class Themes {
 
     /// "auto" (suit le système : sombre → nuit, clair → clair) ou l'id d'un thème.
     var choice = "auto" { didSet { if choice != oldValue { apply() } } }
-    private(set) var systemDark = true
+    private(set) var systemDark = true { didSet { if systemDark != oldValue { MainActor.assumeIsolated { updateDockIcon() } } } }
     @ObservationIgnored private var kvo: NSKeyValueObservation?
+
+    /// Icône du Dock aux couleurs du thème (le Dock reprend Rafale.icns une fois l'app quittée).
+    @MainActor func updateDockIcon() {
+        let r = ImageRenderer(content: AppIcon(p: palette).frame(width: 512, height: 512))
+        r.scale = 2
+        if let img = r.nsImage { NSApp?.applicationIconImage = img }
+    }
 
     var palette: Palette {
         let id = choice == "auto" ? (systemDark ? "nuit" : "clair") : choice
@@ -69,6 +76,7 @@ final class Themes {
         } else {
             app.appearance = NSAppearance(named: palette.dark ? .darkAqua : .aqua)
         }
+        MainActor.assumeIsolated { updateDockIcon() }
         // en auto, NSApp.appearance = nil : effectiveAppearance suit le système et change en direct
         if kvo == nil {
             kvo = app.observe(\.effectiveAppearance) { [weak self] app, _ in
@@ -189,6 +197,26 @@ struct IconTile: View {
                 .font(.system(size: size * 0.42, weight: .semibold))
                 .foregroundStyle(category.color))
             .frame(width: size, height: size)
+    }
+}
+
+/// Icône de l'app (double chevron sur le dégradé du thème), dessinée sur une grille de 512.
+struct AppIcon: View {
+    let p: Palette
+    var body: some View {
+        Canvas { ctx, size in
+            let k = size.width / 512
+            func chevron(_ y: CGFloat) -> Path {
+                Path { $0.addLines([CGPoint(x: 160 * k, y: y * k), CGPoint(x: 256 * k, y: (y + 92) * k), CGPoint(x: 352 * k, y: y * k)]) }
+            }
+            let style = StrokeStyle(lineWidth: 46 * k, lineCap: .round, lineJoin: .round)
+            ctx.stroke(chevron(164), with: .color(p.onAccent.opacity(0.55)), style: style)
+            ctx.stroke(chevron(256), with: .color(p.onAccent), style: style)
+        }
+        .background(LinearGradient(colors: [p.accentA, p.accentB], startPoint: .topLeading, endPoint: .bottomTrailing),
+                    in: RoundedRectangle(cornerRadius: 92, style: .continuous))
+        .padding(50)   // marge de la grille d'icônes macOS
+        .shadow(color: .black.opacity(0.25), radius: 10, y: 6)
     }
 }
 

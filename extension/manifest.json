@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Rafale",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "__MSG_extDescription__",
   "default_locale": "fr",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAlGJGAutu4vB6j4RbVf3YcV9LMsYcpgskRQw7MKCTUG0ynglbmTLPfwncIgleqnpMTjYyQnNHBxod+izUQsh+uU4l7Gj/itzc6uQycHElkXxTVA0mZvKlntvK2L4ucF2citYpQJ7/wd33r44aR3++UMvGq9B0MGR3cJiy836gEFF6EMdtAV9Ab5Ff2BpCkobSQNcyXw+q0PlWpsYoi5lvGpkcHMd/r7EcYGl7gzdACV2natvp1/BBgT1GgS99E7efes/0AS6o/xd26QpXqWXAbvJFTBRTONy5hHo63sNqPTCYIzRtKiG/gMcBAY6/5uf8aPIoCXDYIDct4C4awf7EiQIDAQAB",
