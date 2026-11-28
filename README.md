@@ -19,6 +19,14 @@
 
 ---
 
+## Themes
+
+Six presets shared by every app and the extension — **Night**, **Dawn**, **Forest**, **Graphite**, **Light**, **High contrast** — plus **Automatic** (follows the system's light/dark mode). On Android, **Material You** takes its colors from your wallpaper. Every preset is checked for WCAG contrast; the palette lives in [`docs/themes.json`](docs/themes.json).
+
+<p align="center">
+  <img src="docs/screenshots/themes/extension-themes.png" width="760" alt="The six themes in the extension popup">
+</p>
+
 ## What's in this repository
 
 | Part | Status |
@@ -31,10 +39,10 @@
 ## macOS
 
 <p align="center">
-  <img src="docs/screenshots/macos-stats.png" width="760" alt="Statistics on macOS">
+  <img src="docs/screenshots/themes/macos-aurore.png" width="760" alt="Rafale on macOS, Dawn theme">
 </p>
 <p align="center">
-  <img src="docs/screenshots/macos-cloud.png" width="760" alt="Cloud uploads on macOS">
+  <img src="docs/screenshots/themes/macos-foret-stats.png" width="760" alt="Statistics on macOS, Forest theme">
 </p>
 
 - **Up to 16 connections per file** through [aria2](https://aria2.github.io/), pause / resume, speed limit, simultaneous downloads, automatic sorting into folders by file type.
@@ -60,10 +68,10 @@ On first launch Rafale registers the browser connector; then load the extension 
 ## Windows
 
 <p align="center">
-  <img src="docs/screenshots/windows-list.png" width="760" alt="Rafale on Windows">
+  <img src="docs/screenshots/themes/windows-foret.png" width="760" alt="Rafale on Windows, Forest theme">
 </p>
 <p align="center">
-  <img src="docs/screenshots/windows-stats.png" width="760" alt="Statistics on Windows">
+  <img src="docs/screenshots/themes/windows-stats-clair.png" width="760" alt="Statistics on Windows, Light theme">
 </p>
 
 The same app as on macOS — aria2 engine, captured‑download panel, torrents, cloud storage (secrets protected with DPAPI), statistics, search (Ctrl+F) — as a native WPF app for Windows 10/11 (x64 and ARM64). Closing the window keeps Rafale running in the notification area. It installs per user, without admin rights, and registers `rafale://`, `magnet:`, `.torrent` and the browser connector under HKCU.
@@ -119,7 +127,7 @@ cd android
 </p>
 
 - **Catches downloads before the "Save as" dialog.** The browser shows nothing; Rafale opens its own confirmation instead.
-- **Minimum size.** Small files (under 1 MB by default) stay in the browser.
+- **Minimum size.** Small files (under 1 MB by default) stay in the browser — except `.torrent` files, which always go to Rafale.
 - **Right‑click → Download with Rafale** on any link, image, video or audio.
 - **Video streams.** HLS streams (`.m3u8`) playing on the page are listed in the popup, one click to save them.
 - **Logged‑in downloads keep working.** The download's cookies, referrer and user agent are passed along.

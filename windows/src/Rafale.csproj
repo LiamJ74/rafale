@@ -28,6 +28,8 @@
   </ItemGroup>
   <ItemGroup>
     <Resource Include="Rafale.ico" />
+    <!-- thèmes communs à toutes les plateformes : une seule source -->
+    <EmbeddedResource Include="..\..\docs\themes.json" LogicalName="themes.json" Link="themes.json" />
     <EmbeddedResource Include="..\Resources\**\*.strings*" LogicalName="%(RecursiveDir)%(Filename)%(Extension)" />
     <None Include="..\vendor\aria2\aria2c.exe" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" Link="aria2c.exe" />
     <None Include="..\vendor\aria2\COPYING" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" Link="aria2-COPYING.txt" />

@@ -21,12 +21,12 @@ public sealed class SendToWindow : Window
 
         var root = new StackPanel { Margin = new Thickness(22) };
         root.Children.Add(new TextBlock { Text = L10n.T("Envoyer vers…"), FontSize = 17, FontWeight = FontWeights.Bold });
-        root.Children.Add(new TextBlock { Text = item.Name, FontSize = 12, Margin = new Thickness(0, 8, 0, 12), Foreground = Theme.Brush(Theme.Muted), TextTrimming = TextTrimming.CharacterEllipsis });
+        root.Children.Add(new TextBlock { Text = item.Name, FontSize = 12, Margin = new Thickness(0, 8, 0, 12), Foreground = Theme.Brush("muted"), TextTrimming = TextTrimming.CharacterEllipsis });
 
         var boxes = new List<(CheckBox box, CloudStorage s)>();
         var storages = Cloud.Shared.Storages;
         if (storages.Count == 0)
-            root.Children.Add(new TextBlock { Text = L10n.T("Aucun stockage configuré"), Foreground = Theme.Brush(Theme.Faint), Margin = new Thickness(0, 16, 0, 16), HorizontalAlignment = HorizontalAlignment.Center });
+            root.Children.Add(new TextBlock { Text = L10n.T("Aucun stockage configuré"), Foreground = Theme.Brush("faint"), Margin = new Thickness(0, 16, 0, 16), HorizontalAlignment = HorizontalAlignment.Center });
         foreach (var s in storages)
         {
             var row = new DockPanel { Margin = new Thickness(0, 4, 0, 4) };
@@ -35,7 +35,7 @@ public sealed class SendToWindow : Window
             System.Windows.Automation.AutomationProperties.SetName(box, s.DisplayName);
             row.Children.Add(box);
             row.Children.Add(new TextBlock { Text = s.DisplayName, VerticalAlignment = VerticalAlignment.Center });
-            row.Children.Add(new TextBlock { Text = "  " + s.KindTitle, FontSize = 11, Foreground = Theme.Brush(Theme.Faint), VerticalAlignment = VerticalAlignment.Center });
+            row.Children.Add(new TextBlock { Text = "  " + s.KindTitle, FontSize = 11, Foreground = Theme.Brush("faint"), VerticalAlignment = VerticalAlignment.Center });
             boxes.Add((box, s));
             root.Children.Add(row);
         }

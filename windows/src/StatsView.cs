@@ -22,8 +22,8 @@ public sealed class StatsView : ScrollViewer
     readonly Canvas chart = new() { Height = 220, ClipToBounds = false, Background = Brushes.Transparent };
     readonly Grid donutHost = new();
     readonly StackPanel legend = new() { VerticalAlignment = VerticalAlignment.Center };
-    readonly TextBlock chartEmpty = Text(L10n.T("Aucun téléchargement sur cette période"), 12, FontWeights.Normal, Theme.Muted);
-    readonly TextBlock typesEmpty = Text(L10n.T("Aucun téléchargement sur cette période"), 12, FontWeights.Normal, Theme.Muted);
+    readonly TextBlock chartEmpty = Text(L10n.T("Aucun téléchargement sur cette période"), 12, FontWeights.Normal, "muted");
+    readonly TextBlock typesEmpty = Text(L10n.T("Aucun téléchargement sur cette période"), 12, FontWeights.Normal, "muted");
     readonly Grid typesRow = new();
 
     record Day(DateTime Date, long Bytes, int Count);
@@ -64,7 +64,7 @@ public sealed class StatsView : ScrollViewer
         typesHost.Children.Add(typesEmpty);
         root.Children.Add(Panel(Text(L10n.T("Par type de fichier"), 13, FontWeights.SemiBold), typesHost));
 
-        root.Children.Add(Text(L10n.T("Calculé depuis l'historique (500 derniers téléchargements terminés)."), 11, FontWeights.Normal, Theme.Faint, new Thickness(0, 14, 0, 0)));
+        root.Children.Add(Text(L10n.T("Calculé depuis l'historique (500 derniers téléchargements terminés)."), 11, FontWeights.Normal, "faint", new Thickness(0, 14, 0, 0)));
     }
 
     public void Update(List<Finished> h)
@@ -91,11 +91,11 @@ public sealed class StatsView : ScrollViewer
         var items = Items;
         long total = items.Sum(f => f.Size);
         tiles.Children.Clear();
-        tiles.Children.Add(Tile(L10n.T("Volume"), Fmt.Bytes(total), "", Theme.Cyan));
-        tiles.Children.Add(Tile(L10n.T("Fichiers"), $"{items.Count}", "", Theme.Violet));
-        tiles.Children.Add(Tile(L10n.T("Moyenne par jour"), Fmt.Bytes(total / days), "", Theme.Amber));
+        tiles.Children.Add(Tile(L10n.T("Volume"), Fmt.Bytes(total), "", "info"));
+        tiles.Children.Add(Tile(L10n.T("Fichiers"), $"{items.Count}", "", "accentA"));
+        tiles.Children.Add(Tile(L10n.T("Moyenne par jour"), Fmt.Bytes(total / days), "", "warning"));
         var big = items.MaxBy(f => f.Size);
-        tiles.Children.Add(Tile(L10n.T("Plus gros fichier"), big != null ? Fmt.Bytes(big.Size) : "–", "", Theme.Green, big?.Name));
+        tiles.Children.Add(Tile(L10n.T("Plus gros fichier"), big != null ? Fmt.Bytes(big.Size) : "–", "", "success", big?.Name));
 
         chartTitle.Text = L10n.T(byVolume ? "Volume par jour" : "Téléchargements par jour");
         chartEmpty.Visibility = items.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -124,16 +124,15 @@ public sealed class StatsView : ScrollViewer
         for (int i = 0; i <= 4; i++)
         {
             var y = h - h * i / 4;
-            chart.Children.Add(new Line { X1 = 0, X2 = w, Y1 = y, Y2 = y, Stroke = Theme.Brush(Colors.White, 0.08), StrokeThickness = 1 });
-            var t = Text(Label(max * i / 4), 10, FontWeights.Normal, Theme.Faint);
+            chart.Children.Add(new Line { X1 = 0, X2 = w, Y1 = y, Y2 = y, Stroke = Theme.Brush("stroke"), StrokeThickness = 1 });
+            var t = Text(Label(max * i / 4), 10, FontWeights.Normal, "faint");
             t.Width = 40; t.TextAlignment = TextAlignment.Right;
             Canvas.SetLeft(t, -46); Canvas.SetTop(t, y - 7);
             chart.Children.Add(t);
         }
         var slot = w / series.Count;
         var bw = Math.Max(2, slot * 0.7);
-        var fill = new LinearGradientBrush(Theme.Cyan, Theme.Violet, 90);
-        fill.Freeze();
+        var fill = Theme.Gradient(-90);   // accentB en haut, accentA en bas
         int step = days == 7 ? 1 : days == 30 ? 5 : 15;
         for (int i = 0; i < series.Count; i++)
         {
@@ -156,7 +155,7 @@ public sealed class StatsView : ScrollViewer
             chart.Children.Add(hit);
             if (i % step == 0)
             {
-                var t = Text(d.Date.ToString(days == 7 ? "ddd" : "d MMM", L10n.Culture), 10, FontWeights.Normal, Theme.Faint);
+                var t = Text(d.Date.ToString(days == 7 ? "ddd" : "d MMM", L10n.Culture), 10, FontWeights.Normal, "faint");
                 Canvas.SetLeft(t, i * slot); Canvas.SetTop(t, h + 5);
                 chart.Children.Add(t);
             }
@@ -172,13 +171,13 @@ public sealed class StatsView : ScrollViewer
         {
             var part = (byVolume ? s.Bytes : s.Count) / Math.Max(sum, 1) * 360;
             var sweep = Math.Max(part - (slices.Count > 1 ? 1.5 : 0), 0.5);
-            donutHost.Children.Add(new Path { Data = Arc(90, 90, R, r, a, Math.Min(sweep, 359.99)), Fill = Theme.Brush(s.Cat.Color()), ToolTip = s.Cat.Title() });
+            donutHost.Children.Add(new Path { Data = Arc(90, 90, R, r, a, Math.Min(sweep, 359.99)), Fill = Theme.Brush(s.Cat.Token()), ToolTip = s.Cat.Title() });
             a += part;
         }
         var center = new StackPanel { VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center, IsHitTestVisible = false };
         var big = Text(byVolume ? Fmt.Bytes(total) : $"{count}", 17, FontWeights.Bold);
         big.HorizontalAlignment = HorizontalAlignment.Center;
-        var small = Text(L10n.T(byVolume ? "au total" : "fichiers"), 11, FontWeights.Normal, Theme.Muted);
+        var small = Text(L10n.T(byVolume ? "au total" : "fichiers"), 11, FontWeights.Normal, "muted");
         small.HorizontalAlignment = HorizontalAlignment.Center;
         center.Children.Add(big); center.Children.Add(small);
         donutHost.Children.Add(center);
@@ -206,10 +205,10 @@ public sealed class StatsView : ScrollViewer
         var row = new DockPanel { Margin = new Thickness(0, 4, 0, 4) };
         var tile = new Border
         {
-            Width = 24, Height = 24, CornerRadius = new CornerRadius(7), Background = Theme.Brush(s.Cat.Color(), 0.14),
-            BorderBrush = Theme.Brush(s.Cat.Color(), 0.28), BorderThickness = new Thickness(1), Margin = new Thickness(0, 0, 10, 0),
+            Width = 24, Height = 24, CornerRadius = new CornerRadius(7), Background = Theme.Brush(s.Cat.Token(), 0.14),
+            BorderBrush = Theme.Brush(s.Cat.Token(), 0.28), BorderThickness = new Thickness(1), Margin = new Thickness(0, 0, 10, 0),
             Child = new TextBlock { Text = s.Cat.Glyph(), FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"), FontSize = 11,
-                Foreground = Theme.Brush(s.Cat.Color()), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
+                Foreground = Theme.Brush(s.Cat.Token()), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
         };
         row.Children.Add(tile);
         var col = new StackPanel();
@@ -218,7 +217,7 @@ public sealed class StatsView : ScrollViewer
         pct.Width = 42; pct.TextAlignment = TextAlignment.Right;
         DockPanel.SetDock(pct, Dock.Right);
         line.Children.Add(pct);
-        var meta = Text($"{Fmt.Bytes(s.Bytes)}  ·  {L10n.P("%lld fichiers", s.Count)}", 11, FontWeights.Normal, Theme.Muted);
+        var meta = Text($"{Fmt.Bytes(s.Bytes)}  ·  {L10n.P("%lld fichiers", s.Count)}", 11, FontWeights.Normal, "muted");
         DockPanel.SetDock(meta, Dock.Right);
         line.Children.Add(meta);
         line.Children.Add(Text(s.Cat.Title(), 12, FontWeights.Medium));
@@ -226,10 +225,10 @@ public sealed class StatsView : ScrollViewer
         var bar = new Grid { Height = 4, Margin = new Thickness(0, 5, 0, 0) };
         bar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(Math.Max(p, 0.01), GridUnitType.Star) });
         bar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(Math.Max(1 - p, 0.0001), GridUnitType.Star) });
-        var track = new Border { CornerRadius = new CornerRadius(2), Background = Theme.Brush(Colors.White, 0.06) };
+        var track = new Border { CornerRadius = new CornerRadius(2), Background = Theme.Brush("text", 0.12) };
         Grid.SetColumnSpan(track, 2);
         bar.Children.Add(track);
-        bar.Children.Add(new Border { CornerRadius = new CornerRadius(2), Background = Theme.Brush(s.Cat.Color()) });
+        bar.Children.Add(new Border { CornerRadius = new CornerRadius(2), Background = Theme.Brush(s.Cat.Token()) });
         col.Children.Add(bar);
         row.Children.Add(col);
         return row;
@@ -237,9 +236,9 @@ public sealed class StatsView : ScrollViewer
 
     // MARK: briques
 
-    static TextBlock Text(string t, double size, FontWeight w, Color? c = null, Thickness? m = null) => new()
+    static TextBlock Text(string t, double size, FontWeight w, string? c = null, Thickness? m = null) => new()
     {
-        Text = t, FontSize = size, FontWeight = w, Foreground = Theme.Brush(c ?? Theme.Text), Margin = m ?? new Thickness(0),
+        Text = t, FontSize = size, FontWeight = w, Foreground = Theme.Brush(c ?? "text"), Margin = m ?? new Thickness(0),
         TextTrimming = TextTrimming.CharacterEllipsis,
     };
 
@@ -254,23 +253,23 @@ public sealed class StatsView : ScrollViewer
         return b;
     }
 
-    static Border Tile(string title, string value, string glyph, Color tint, string? note = null)
+    static Border Tile(string title, string value, string glyph, string tint, string? note = null)
     {
         var sp = new StackPanel();
         var head = new StackPanel { Orientation = Orientation.Horizontal };
         head.Children.Add(new TextBlock { Text = glyph, FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"), FontSize = 11, Foreground = Theme.Brush(tint), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0) });
-        head.Children.Add(Text(title, 11, FontWeights.Medium, Theme.Muted));
+        head.Children.Add(Text(title, 11, FontWeights.Medium, "muted"));
         sp.Children.Add(head);
         var v = Text(value, 22, FontWeights.Bold, null, new Thickness(0, 6, 0, 0));
         v.FontFamily = new FontFamily("Segoe UI Variable Display, Segoe UI");
         sp.Children.Add(v);
-        var n = Text(note ?? " ", 10, FontWeights.Normal, Theme.Faint, new Thickness(0, 4, 0, 0));
+        var n = Text(note ?? " ", 10, FontWeights.Normal, "faint", new Thickness(0, 4, 0, 0));
         n.ToolTip = note;
         sp.Children.Add(n);
         return new Border
         {
             Child = sp, Padding = new Thickness(14), Margin = new Thickness(5, 0, 5, 0), CornerRadius = new CornerRadius(12),
-            Background = Theme.Brush(Colors.White, 0.035), BorderBrush = Theme.Brush(Colors.White, 0.08), BorderThickness = new Thickness(1),
+            Background = Theme.Brush("surface"), BorderBrush = Theme.Brush("stroke"), BorderThickness = new Thickness(1),
         };
     }
 
@@ -285,11 +284,11 @@ public sealed class StatsView : ScrollViewer
             {
                 var on = i == selected;
                 var b = (Border)buttons[i].Content;
-                b.Background = on ? Theme.Brush(Theme.Rgb(0.49, 0.42, 1.0), 0.16) : Brushes.Transparent;
-                b.BorderBrush = on ? Theme.Brush(Theme.Violet, 0.35) : Brushes.Transparent;
+                b.Background = on ? Theme.Brush("accentA", 0.16) : Brushes.Transparent;
+                b.BorderBrush = on ? Theme.Brush("accentA", 0.35) : Brushes.Transparent;
                 var t = (TextBlock)b.Child;
                 t.FontWeight = on ? FontWeights.SemiBold : FontWeights.Normal;
-                t.Foreground = Theme.Brush(on ? Theme.Text : Theme.Muted);
+                t.Foreground = Theme.Brush(on ? "text" : "muted");
             }
         }
         for (int i = 0; i < options.Length; i++)
@@ -311,8 +310,8 @@ public sealed class StatsView : ScrollViewer
         Paint();
         return new Border
         {
-            Child = sp, Padding = new Thickness(3), CornerRadius = new CornerRadius(15), Background = Theme.Brush(Colors.Black, 0.25),
-            BorderBrush = Theme.Brush(Colors.White, 0.08), BorderThickness = new Thickness(1), HorizontalAlignment = HorizontalAlignment.Left,
+            Child = sp, Padding = new Thickness(3), CornerRadius = new CornerRadius(15), Background = Theme.Brush("recess"),
+            BorderBrush = Theme.Brush("stroke"), BorderThickness = new Thickness(1), HorizontalAlignment = HorizontalAlignment.Left,
         };
     }
 }

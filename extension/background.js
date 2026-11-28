@@ -47,10 +47,12 @@ chrome.downloads.onDeterminingFilename.addListener((item, suggest) => {
   (async () => {
     const { intercept = true, minMB = 1 } = await chrome.storage.local.get(["intercept", "minMB"]);
     const url = item.finalUrl || item.url;
+    // un .torrent pèse quelques Ko : on le prend toujours, malgré la taille minimale
+    const torrent = /\.torrent$/i.test(item.filename || "") || item.mime === "application/x-bittorrent";
     const keep =
       !intercept ||
       !/^https?:/.test(url) || // blob:/data: restent au navigateur
-      (item.totalBytes > 0 && item.totalBytes < minMB * 1e6);
+      (!torrent && item.totalBytes > 0 && item.totalBytes < minMB * 1e6);
     if (keep) return suggest();
     const name = (item.filename || "").split(/[\\/]/).pop();
     const ok = await sendToRafale({ url, filename: name, size: item.totalBytes, referrer: item.referrer || "", kind: "http", ask: true });

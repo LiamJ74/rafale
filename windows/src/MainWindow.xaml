@@ -3,20 +3,20 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:Rafale"
         Title="Rafale" Width="1060" Height="680" MinWidth="860" MinHeight="540"
-        WindowStartupLocation="CenterScreen" Background="#0B0B11"
-        FontFamily="{StaticResource UiFont}" Foreground="{StaticResource Text}" FontSize="13"
+        WindowStartupLocation="CenterScreen" Background="{DynamicResource Bg}"
+        FontFamily="{StaticResource UiFont}" Foreground="{DynamicResource Text}" FontSize="13"
         UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
     <Window.Resources>
         <Style x:Key="RowShell" TargetType="Border">
-            <Setter Property="Background" Value="{StaticResource Surface}"/>
-            <Setter Property="BorderBrush" Value="{StaticResource Stroke}"/>
+            <Setter Property="Background" Value="{DynamicResource Surface}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Stroke}"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="CornerRadius" Value="12"/>
             <Setter Property="Padding" Value="14,12"/>
             <Setter Property="Margin" Value="0,0,0,8"/>
             <Style.Triggers>
                 <Trigger Property="IsMouseOver" Value="True">
-                    <Setter Property="Background" Value="{StaticResource SurfaceHover}"/>
+                    <Setter Property="Background" Value="{DynamicResource SurfaceHover}"/>
                 </Trigger>
             </Style.Triggers>
         </Style>
@@ -36,7 +36,7 @@
                         <MenuItem Header="{local:T 'Afficher dans le Finder'}" Click="Reveal_Click"/>
                         <Separator/>
                         <MenuItem Header="{local:T 'Retirer de la liste'}" Click="RemoveJob_Click"/>
-                        <MenuItem Header="{local:T 'Supprimer avec le fichier partiel'}" Click="DeleteJob_Click" Foreground="{StaticResource Red}"/>
+                        <MenuItem Header="{local:T 'Supprimer avec le fichier partiel'}" Click="DeleteJob_Click" Foreground="{DynamicResource Danger}"/>
                     </ContextMenu>
                 </Border.ContextMenu>
                 <Grid>
@@ -50,9 +50,9 @@
                         <DockPanel>
                             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="12,0,0,0" VerticalAlignment="Bottom">
                                 <TextBlock Text="{Binding PercentText}" Visibility="{Binding PercentVis}" FontSize="12" FontWeight="Medium"
-                                           Foreground="{StaticResource Muted}" Margin="0,0,10,0" VerticalAlignment="Bottom"/>
+                                           Foreground="{DynamicResource Muted}" Margin="0,0,10,0" VerticalAlignment="Bottom"/>
                                 <TextBlock Text="{Binding SpeedText}" Visibility="{Binding SpeedVis}" FontSize="13" FontWeight="Bold"
-                                           Foreground="{StaticResource Cyan}" VerticalAlignment="Bottom"/>
+                                           Foreground="{DynamicResource Info}" VerticalAlignment="Bottom"/>
                                 <Border Visibility="{Binding BadgeVis}" Background="{Binding BadgeBg}" CornerRadius="9" Padding="8,1">
                                     <TextBlock Text="{Binding BadgeText}" Foreground="{Binding BadgeBrush}" FontSize="11" FontWeight="SemiBold"/>
                                 </Border>
@@ -64,8 +64,8 @@
                     </StackPanel>
                     <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
                         <Button Style="{StaticResource Round}" Content="&#xE769;" ToolTip="{local:T Suspendre}" AutomationProperties.Name="{local:T Suspendre}" Visibility="{Binding PauseVis}" Click="Pause_Click" Margin="0,0,6,0"/>
-                        <Button Style="{StaticResource Round}" Content="&#xE768;" ToolTip="{local:T Reprendre}" AutomationProperties.Name="{local:T Reprendre}" Foreground="{StaticResource Cyan}" Visibility="{Binding ResumeVis}" Click="Resume_Click" Margin="0,0,6,0"/>
-                        <Button Style="{StaticResource Round}" Content="&#xE72C;" ToolTip="{local:T Réessayer}" AutomationProperties.Name="{local:T Réessayer}" Foreground="{StaticResource Cyan}" Visibility="{Binding RetryVis}" Click="Retry_Click" Margin="0,0,6,0"/>
+                        <Button Style="{StaticResource Round}" Content="&#xE768;" ToolTip="{local:T Reprendre}" AutomationProperties.Name="{local:T Reprendre}" Foreground="{DynamicResource Info}" Visibility="{Binding ResumeVis}" Click="Resume_Click" Margin="0,0,6,0"/>
+                        <Button Style="{StaticResource Round}" Content="&#xE72C;" ToolTip="{local:T Réessayer}" AutomationProperties.Name="{local:T Réessayer}" Foreground="{DynamicResource Info}" Visibility="{Binding RetryVis}" Click="Retry_Click" Margin="0,0,6,0"/>
                         <Button Style="{StaticResource Round}" Content="&#xE711;" ToolTip="{local:T Annuler}" AutomationProperties.Name="{local:T Annuler}" Click="CancelJob_Click"/>
                     </StackPanel>
                 </Grid>
@@ -95,11 +95,11 @@
                     <StackPanel Grid.Column="1" Margin="14,0" VerticalAlignment="Center">
                         <TextBlock Text="{Binding Name}" ToolTip="{Binding Name}" FontWeight="SemiBold"/>
                         <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
-                            <TextBlock Style="{StaticResource Icon}" Text="&#xE930;" FontSize="11" Foreground="{StaticResource Green}" Margin="0,0,6,0"/>
-                            <TextBlock Text="{Binding Sub}" FontSize="11" Foreground="{StaticResource Muted}"/>
+                            <TextBlock Style="{StaticResource Icon}" Text="&#xE930;" FontSize="11" Foreground="{DynamicResource Success}" Margin="0,0,6,0"/>
+                            <TextBlock Text="{Binding Sub}" FontSize="11" Foreground="{DynamicResource Muted}"/>
                         </StackPanel>
                         <TextBlock Text="{Binding ShaText}" Visibility="{Binding ShaVis}" FontFamily="Cascadia Mono, Consolas" FontSize="10"
-                                   Foreground="{StaticResource Faint}" Margin="0,4,0,0"/>
+                                   Foreground="{DynamicResource Faint}" Margin="0,4,0,0"/>
                     </StackPanel>
                     <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
                         <Button Style="{StaticResource Round}" Content="&#xE8A7;" ToolTip="{local:T Ouvrir}" AutomationProperties.Name="{local:T Ouvrir}" Click="Open_Click" Margin="0,0,6,0"/>
@@ -117,7 +117,7 @@
                         <MenuItem Header="{local:T 'Copier le lien'}" Click="UploadLink_Click" Visibility="{Binding DoneVis}"/>
                         <MenuItem Header="{local:T Réessayer}" Click="UploadRetry_Click" Visibility="{Binding FailedVis}"/>
                         <Separator/>
-                        <MenuItem Header="{local:T 'Supprimer du stockage'}" Click="UploadDelete_Click" Visibility="{Binding NotUploadingVis}" Foreground="{StaticResource Red}"/>
+                        <MenuItem Header="{local:T 'Supprimer du stockage'}" Click="UploadDelete_Click" Visibility="{Binding NotUploadingVis}" Foreground="{DynamicResource Danger}"/>
                         <MenuItem Header="{local:T 'Retirer de la liste'}" Click="UploadForget_Click"/>
                     </ContextMenu>
                 </Border.ContextMenu>
@@ -131,7 +131,7 @@
                     <StackPanel Grid.Column="1" Margin="14,0" VerticalAlignment="Center">
                         <DockPanel>
                             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="12,0,0,0" VerticalAlignment="Bottom">
-                                <TextBlock Text="{Binding PercentText}" Visibility="{Binding UploadingVis}" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource Cyan}"/>
+                                <TextBlock Text="{Binding PercentText}" Visibility="{Binding UploadingVis}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource Info}"/>
                                 <Border Visibility="{Binding BadgeVis}" Background="{Binding BadgeBg}" CornerRadius="9" Padding="8,1">
                                     <TextBlock Text="{Binding BadgeText}" Foreground="{Binding BadgeBrush}" FontSize="11" FontWeight="SemiBold"/>
                                 </Border>
@@ -140,13 +140,13 @@
                         </DockPanel>
                         <ProgressBar Value="{Binding Progress, Mode=OneWay}" Visibility="{Binding UploadingVis}" Margin="0,7,0,0"/>
                         <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
-                            <TextBlock Style="{StaticResource Icon}" Text="&#xE753;" FontSize="11" Foreground="{StaticResource Cyan}" Margin="0,0,6,0"/>
+                            <TextBlock Style="{StaticResource Icon}" Text="&#xE753;" FontSize="11" Foreground="{DynamicResource Info}" Margin="0,0,6,0"/>
                             <TextBlock Text="{Binding Detail}" ToolTip="{Binding Detail}" Foreground="{Binding DetailBrush}" FontSize="11"/>
                         </StackPanel>
                     </StackPanel>
                     <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                        <Button Style="{StaticResource Round}" Content="&#xE71B;" ToolTip="{local:T 'Copier le lien'}" AutomationProperties.Name="{local:T 'Copier le lien'}" Foreground="{StaticResource Cyan}" Visibility="{Binding DoneVis}" Click="UploadLink_Click" Margin="0,0,6,0"/>
-                        <Button Style="{StaticResource Round}" Content="&#xE72C;" ToolTip="{local:T Réessayer}" AutomationProperties.Name="{local:T Réessayer}" Foreground="{StaticResource Cyan}" Visibility="{Binding FailedVis}" Click="UploadRetry_Click" Margin="0,0,6,0"/>
+                        <Button Style="{StaticResource Round}" Content="&#xE71B;" ToolTip="{local:T 'Copier le lien'}" AutomationProperties.Name="{local:T 'Copier le lien'}" Foreground="{DynamicResource Info}" Visibility="{Binding DoneVis}" Click="UploadLink_Click" Margin="0,0,6,0"/>
+                        <Button Style="{StaticResource Round}" Content="&#xE72C;" ToolTip="{local:T Réessayer}" AutomationProperties.Name="{local:T Réessayer}" Foreground="{DynamicResource Info}" Visibility="{Binding FailedVis}" Click="UploadRetry_Click" Margin="0,0,6,0"/>
                         <Button Style="{StaticResource Round}" Content="&#xE711;" ToolTip="{local:T 'Retirer de la liste'}" AutomationProperties.Name="{local:T 'Retirer de la liste'}" Click="UploadForget_Click"/>
                     </StackPanel>
                 </Grid>
@@ -156,11 +156,18 @@
         <DataTemplate x:Key="NavTemplate" DataType="{x:Type local:NavVM}">
             <Button Style="{StaticResource NavButton}" AutomationProperties.Name="{Binding Title}" Tag="{Binding Tag}" Click="Nav_Click" Margin="0,1">
                 <DockPanel>
-                    <TextBlock Style="{StaticResource Icon}" Text="{Binding Glyph}" Foreground="{Binding Brush}" Width="18" Margin="0,0,10,0"/>
-                    <TextBlock DockPanel.Dock="Right" Text="{Binding CountText}" FontSize="11" FontWeight="Medium" Foreground="{StaticResource Faint}"/>
+                    <TextBlock x:Name="glyph" Style="{StaticResource Icon}" Text="{Binding Glyph}" Foreground="{Binding Brush}" Width="18" Margin="0,0,10,0"/>
+                    <TextBlock x:Name="count" DockPanel.Dock="Right" Text="{Binding CountText}" FontSize="11" FontWeight="Medium" Foreground="{DynamicResource Faint}"/>
                     <TextBlock Text="{Binding Title}" FontWeight="{Binding Weight}"/>
                 </DockPanel>
             </Button>
+            <!-- sélection : fond en dégradé, tout le texte en onAccent -->
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding Selected}" Value="True">
+                    <Setter TargetName="glyph" Property="Foreground" Value="{DynamicResource OnAccent}"/>
+                    <Setter TargetName="count" Property="Foreground" Value="{DynamicResource OnAccent}"/>
+                </DataTrigger>
+            </DataTemplate.Triggers>
         </DataTemplate>
     </Window.Resources>
 
@@ -178,54 +185,48 @@
             </Grid.ColumnDefinitions>
 
             <!-- barre latérale -->
-            <Border Background="{StaticResource SidebarBg}" BorderBrush="{StaticResource Stroke}" BorderThickness="0,0,1,0">
+            <Border Background="{DynamicResource SidebarBg}" BorderBrush="{DynamicResource Stroke}" BorderThickness="0,0,1,0">
                 <DockPanel>
                     <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="18,18,0,18">
-                        <Border Width="24" Height="24" CornerRadius="7" Background="{StaticResource Flow}">
-                            <Path Data="{StaticResource Chevrons}" Stroke="White" StrokeThickness="2.2" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                        <Border Width="24" Height="24" CornerRadius="7" Background="{DynamicResource Flow}">
+                            <Path Data="{StaticResource Chevrons}" Stroke="{DynamicResource OnAccent}" StrokeThickness="2.2" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
                                   StrokeLineJoin="Round" Width="10" Height="10" Stretch="Fill" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
                         <TextBlock Text="Rafale" FontSize="15" FontWeight="Bold" Margin="9,0,0,0" VerticalAlignment="Center"/>
                     </StackPanel>
 
                     <!-- carte vitesse -->
-                    <Border DockPanel.Dock="Bottom" Margin="10" Padding="14" CornerRadius="14" Background="#0AFFFFFF" BorderThickness="1">
-                        <Border.BorderBrush>
-                            <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                                <GradientStop Color="#808C73FF" Offset="0"/>
-                                <GradientStop Color="#404DCCFA" Offset="1"/>
-                            </LinearGradientBrush>
-                        </Border.BorderBrush>
+                    <Border DockPanel.Dock="Bottom" Margin="10" Padding="14" CornerRadius="14" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource FlowSoft}" BorderThickness="1">
                         <StackPanel>
                             <DockPanel>
-                                <Ellipse x:Name="SpeedDot" Width="7" Height="7" Fill="{StaticResource Faint}" VerticalAlignment="Center"/>
-                                <TextBlock x:Name="ActiveText" DockPanel.Dock="Right" FontSize="11" Foreground="{StaticResource Faint}" VerticalAlignment="Center"/>
-                                <TextBlock Text="{local:T Vitesse}" FontSize="12" FontWeight="Medium" Foreground="{StaticResource Muted}" Margin="7,0,0,0"/>
+                                <Ellipse x:Name="SpeedDot" Width="7" Height="7" Fill="{DynamicResource Faint}" VerticalAlignment="Center"/>
+                                <TextBlock x:Name="ActiveText" DockPanel.Dock="Right" FontSize="11" Foreground="{DynamicResource Faint}" VerticalAlignment="Center"/>
+                                <TextBlock Text="{local:T Vitesse}" FontSize="12" FontWeight="Medium" Foreground="{DynamicResource Muted}" Margin="7,0,0,0"/>
                             </DockPanel>
                             <StackPanel Orientation="Horizontal" Margin="0,4,0,2">
                                 <TextBlock x:Name="SpeedValue" Text="0" FontSize="30" FontWeight="Bold" FontFamily="Segoe UI Variable Display, Segoe UI"/>
-                                <TextBlock x:Name="SpeedUnit" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource Muted}" Margin="5,0,0,6" VerticalAlignment="Bottom"/>
+                                <TextBlock x:Name="SpeedUnit" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource Muted}" Margin="5,0,0,6" VerticalAlignment="Bottom"/>
                             </StackPanel>
                             <Grid x:Name="Spark" Height="34" Margin="0,2,0,6" ClipToBounds="False">
-                                <Path x:Name="SparkFill">
-                                    <Path.Fill>
+                                <Path x:Name="SparkFill" Fill="{DynamicResource Accent}" Opacity="0.35">
+                                    <Path.OpacityMask>
                                         <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                                            <GradientStop Color="#598C73FF" Offset="0"/>
-                                            <GradientStop Color="#008C73FF" Offset="1"/>
+                                            <GradientStop Color="Black" Offset="0"/>
+                                            <GradientStop Color="Transparent" Offset="1"/>
                                         </LinearGradientBrush>
-                                    </Path.Fill>
+                                    </Path.OpacityMask>
                                 </Path>
-                                <Path x:Name="SparkLine" Stroke="{StaticResource Flow}" StrokeThickness="2" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
-                                <Canvas><Ellipse x:Name="SparkDot" Width="6" Height="6" Fill="{StaticResource Cyan}"/></Canvas>
+                                <Path x:Name="SparkLine" Stroke="{DynamicResource Flow}" StrokeThickness="2" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                                <Canvas><Ellipse x:Name="SparkDot" Width="6" Height="6" Fill="{DynamicResource Info}"/></Canvas>
                             </Grid>
                             <Button Click="Settings_Click" Cursor="Hand" Background="Transparent" BorderThickness="0">
                                 <Button.Template>
                                     <ControlTemplate TargetType="Button"><ContentPresenter/></ControlTemplate>
                                 </Button.Template>
                                 <DockPanel Background="Transparent">
-                                    <TextBlock Style="{StaticResource Icon}" Text="&#xEC4A;" FontSize="11" Foreground="{StaticResource Muted}" Margin="0,0,6,0"/>
-                                    <TextBlock x:Name="CardConnections" DockPanel.Dock="Right" FontSize="11" Foreground="{StaticResource Faint}"/>
-                                    <TextBlock x:Name="CardLimit" FontSize="11" FontWeight="Medium" Foreground="{StaticResource Muted}"/>
+                                    <TextBlock Style="{StaticResource Icon}" Text="&#xEC4A;" FontSize="11" Foreground="{DynamicResource Muted}" Margin="0,0,6,0"/>
+                                    <TextBlock x:Name="CardConnections" DockPanel.Dock="Right" FontSize="11" Foreground="{DynamicResource Faint}"/>
+                                    <TextBlock x:Name="CardLimit" FontSize="11" FontWeight="Medium" Foreground="{DynamicResource Muted}"/>
                                 </DockPanel>
                             </Button>
                         </StackPanel>
@@ -233,13 +234,13 @@
 
                     <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
                         <StackPanel Margin="10,0">
-                            <TextBlock Text="{local:T État}" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource Faint}" Margin="10,0,0,4"/>
+                            <TextBlock Text="{local:T État}" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource Faint}" Margin="10,0,0,4"/>
                             <ItemsControl x:Name="StatusNav" ItemTemplate="{StaticResource NavTemplate}" Focusable="False"/>
-                            <TextBlock Text="{local:T Catégories}" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource Faint}" Margin="10,14,0,4"/>
+                            <TextBlock Text="{local:T Catégories}" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource Faint}" Margin="10,14,0,4"/>
                             <ItemsControl x:Name="CategoryNav" ItemTemplate="{StaticResource NavTemplate}" Focusable="False"/>
-                            <TextBlock Text="{local:T Suivi}" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource Faint}" Margin="10,14,0,4"/>
+                            <TextBlock Text="{local:T Suivi}" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource Faint}" Margin="10,14,0,4"/>
                             <ItemsControl x:Name="FollowNav" ItemTemplate="{StaticResource NavTemplate}" Focusable="False"/>
-                            <Border Height="1" Background="{StaticResource Stroke}" Margin="8,12"/>
+                            <Border Height="1" Background="{DynamicResource Stroke}" Margin="8,12"/>
                             <ItemsControl x:Name="ToolsNav" ItemTemplate="{StaticResource NavTemplate}" Focusable="False"/>
                         </StackPanel>
                     </ScrollViewer>
@@ -250,19 +251,19 @@
             <DockPanel Grid.Column="1">
                 <DockPanel DockPanel.Dock="Top" Margin="24,20,24,16" LastChildFill="False">
                     <TextBlock x:Name="TitleText" FontSize="24" FontWeight="Bold" VerticalAlignment="Center"/>
-                    <Border Margin="10,0,0,0" Padding="8,2" CornerRadius="10" Background="{StaticResource Surface}" BorderBrush="{StaticResource Stroke}"
+                    <Border Margin="10,0,0,0" Padding="8,2" CornerRadius="10" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Stroke}"
                             BorderThickness="1" VerticalAlignment="Center">
-                        <TextBlock x:Name="CountText" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource Muted}"/>
+                        <TextBlock x:Name="CountText" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource Muted}"/>
                     </Border>
-                    <Border x:Name="SearchBox" Margin="16,0,0,0" Width="230" Height="32" CornerRadius="9" Background="{StaticResource Field}"
-                            BorderBrush="{StaticResource Stroke}" BorderThickness="1" VerticalAlignment="Center">
+                    <Border x:Name="SearchBox" Margin="16,0,0,0" Width="230" Height="32" CornerRadius="9" Background="{DynamicResource Field}"
+                            BorderBrush="{DynamicResource Stroke}" BorderThickness="1" VerticalAlignment="Center">
                         <DockPanel Margin="10,0,6,0">
-                            <TextBlock Style="{StaticResource Icon}" Text="&#xE721;" FontSize="12" Foreground="{StaticResource Faint}" Margin="0,0,8,0"/>
+                            <TextBlock Style="{StaticResource Icon}" Text="&#xE721;" FontSize="12" Foreground="{DynamicResource Faint}" Margin="0,0,8,0"/>
                             <Button x:Name="SearchClear" DockPanel.Dock="Right" Style="{StaticResource Round}" Width="20" Height="20" FontSize="8" Content="&#xE711;"
                                     Visibility="Collapsed" Click="SearchClear_Click" AutomationProperties.Name="{local:T Effacer}" ToolTip="{local:T Effacer}"/>
                             <Grid VerticalAlignment="Center">
                                 <TextBox x:Name="Search" FontSize="13" TextChanged="Search_TextChanged" AutomationProperties.Name="{local:T Rechercher}"/>
-                                <TextBlock x:Name="SearchHint" Text="{local:T 'Rechercher (Ctrl+F)'}" FontSize="13" Foreground="{StaticResource Faint}" IsHitTestVisible="False" Margin="2,0,0,0"/>
+                                <TextBlock x:Name="SearchHint" Text="{local:T 'Rechercher (Ctrl+F)'}" FontSize="13" Foreground="{DynamicResource Faint}" IsHitTestVisible="False" Margin="2,0,0,0"/>
                             </Grid>
                         </DockPanel>
                     </Border>
@@ -282,22 +283,22 @@
                 </DockPanel>
 
                 <!-- barre d'état -->
-                <Border DockPanel.Dock="Bottom" Height="30" Background="#40000000" BorderBrush="{StaticResource Stroke}" BorderThickness="0,1,0,0" Padding="16,0">
+                <Border DockPanel.Dock="Bottom" Height="30" Background="{DynamicResource Recess}" BorderBrush="{DynamicResource Stroke}" BorderThickness="0,1,0,0" Padding="16,0">
                     <DockPanel VerticalAlignment="Center">
-                        <Ellipse x:Name="StatusDot" Width="6" Height="6" Fill="{StaticResource Faint}" VerticalAlignment="Center"/>
-                        <TextBlock DockPanel.Dock="Right" Text="Rafale 1.0" FontSize="11" Foreground="{StaticResource Faint}"/>
-                        <TextBlock x:Name="StatusText" FontSize="11" Foreground="{StaticResource Muted}" Margin="12,0" VerticalAlignment="Center"/>
-                        <Border Padding="8,1" CornerRadius="9" Background="{StaticResource Surface}" BorderBrush="{StaticResource Stroke}" BorderThickness="1" HorizontalAlignment="Left">
-                            <TextBlock x:Name="StatusLimit" FontSize="11" Foreground="{StaticResource Muted}"/>
+                        <Ellipse x:Name="StatusDot" Width="6" Height="6" Fill="{DynamicResource Faint}" VerticalAlignment="Center"/>
+                        <TextBlock DockPanel.Dock="Right" Text="Rafale 1.0" FontSize="11" Foreground="{DynamicResource Faint}"/>
+                        <TextBlock x:Name="StatusText" FontSize="11" Foreground="{DynamicResource Muted}" Margin="12,0" VerticalAlignment="Center"/>
+                        <Border Padding="8,1" CornerRadius="9" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Stroke}" BorderThickness="1" HorizontalAlignment="Left">
+                            <TextBlock x:Name="StatusLimit" FontSize="11" Foreground="{DynamicResource Muted}"/>
                         </Border>
                     </DockPanel>
                 </Border>
 
                 <!-- bannière d'erreur fatale -->
                 <Border x:Name="FatalBanner" DockPanel.Dock="Top" Visibility="Collapsed" Margin="24,0,24,12" Padding="12" CornerRadius="10"
-                        Background="#1FFF6B73" BorderBrush="#4DFF6B73" BorderThickness="1">
+                        Background="{DynamicResource DangerSoft}" BorderBrush="{DynamicResource DangerLine}" BorderThickness="1">
                     <StackPanel Orientation="Horizontal">
-                        <TextBlock Style="{StaticResource Icon}" Text="&#xEA39;" Foreground="{StaticResource Red}" FontSize="14" Margin="0,0,10,0"/>
+                        <TextBlock Style="{StaticResource Icon}" Text="&#xEA39;" Foreground="{DynamicResource Danger}" FontSize="14" Margin="0,0,10,0"/>
                         <TextBlock x:Name="FatalText" TextWrapping="Wrap"/>
                     </StackPanel>
                 </Border>
@@ -306,21 +307,21 @@
                     <!-- état vide : héros -->
                     <StackPanel x:Name="Hero" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="0,0,0,30" Visibility="Collapsed">
                         <Grid Height="230" Width="260">
-                            <Ellipse Width="170" Height="170" Fill="#2E8C73FF">
+                            <Ellipse Width="170" Height="170" Fill="{DynamicResource Accent}" Opacity="0.18">
                                 <Ellipse.Effect><BlurEffect Radius="60"/></Ellipse.Effect>
                             </Ellipse>
-                            <Ellipse Width="130" Height="130" Stroke="#2E8C73FF"/>
-                            <Ellipse Width="176" Height="176" Stroke="#218C73FF"/>
-                            <Ellipse Width="222" Height="222" Stroke="#138C73FF"/>
-                            <Border Width="92" Height="92" CornerRadius="26" Background="{StaticResource Flow}">
-                                <Border.Effect><DropShadowEffect Color="#8C73FF" Opacity="0.5" BlurRadius="40" ShadowDepth="8" Direction="270"/></Border.Effect>
-                                <Path Data="{StaticResource Chevrons}" Stroke="White" StrokeThickness="6" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                            <Ellipse Width="130" Height="130" Stroke="{DynamicResource Accent}" Opacity="0.18"/>
+                            <Ellipse Width="176" Height="176" Stroke="{DynamicResource Accent}" Opacity="0.13"/>
+                            <Ellipse Width="222" Height="222" Stroke="{DynamicResource Accent}" Opacity="0.075"/>
+                            <Border Width="92" Height="92" CornerRadius="26" Background="{DynamicResource Flow}">
+                                <Border.Effect><DropShadowEffect Color="{DynamicResource AccentColor}" Opacity="0.5" BlurRadius="40" ShadowDepth="8" Direction="270"/></Border.Effect>
+                                <Path Data="{StaticResource Chevrons}" Stroke="{DynamicResource OnAccent}" StrokeThickness="6" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
                                       StrokeLineJoin="Round" Width="34" Height="34" Stretch="Fill" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                             </Border>
                         </Grid>
                         <TextBlock Text="{local:T 'Ajoute ton premier lien'}" FontSize="22" FontWeight="Bold" HorizontalAlignment="Center" Margin="0,18,0,0"/>
                         <TextBlock Text="{local:T 'Colle un lien avec ⌘N, ou installe l\'extension pour que Brave et Chrome t\'envoient leurs téléchargements tout seuls.'}"
-                                   Foreground="{StaticResource Muted}" TextWrapping="Wrap" TextAlignment="Center" MaxWidth="400" Margin="0,18,0,0" TextTrimming="None"/>
+                                   Foreground="{DynamicResource Muted}" TextWrapping="Wrap" TextAlignment="Center" MaxWidth="400" Margin="0,18,0,0" TextTrimming="None"/>
                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,22,0,0">
                             <Button AutomationProperties.Name="{local:T 'Installer l\'extension'}" Style="{StaticResource Primary}" Click="Extension_Click">
                                 <StackPanel Orientation="Horizontal">
@@ -339,16 +340,16 @@
 
                     <!-- état vide : filtre -->
                     <StackPanel x:Name="Nothing" VerticalAlignment="Center" HorizontalAlignment="Center" Visibility="Collapsed">
-                        <TextBlock Style="{StaticResource Icon}" Text="&#xE7B8;" FontSize="30" Foreground="{StaticResource Faint}"/>
-                        <TextBlock x:Name="NothingText" Foreground="{StaticResource Muted}" Margin="0,8,0,0" HorizontalAlignment="Center"/>
+                        <TextBlock Style="{StaticResource Icon}" Text="&#xE7B8;" FontSize="30" Foreground="{DynamicResource Faint}"/>
+                        <TextBlock x:Name="NothingText" Foreground="{DynamicResource Muted}" Margin="0,8,0,0" HorizontalAlignment="Center"/>
                     </StackPanel>
 
                     <!-- état vide : cloud -->
                     <StackPanel x:Name="CloudEmpty" VerticalAlignment="Center" HorizontalAlignment="Center" Visibility="Collapsed" Margin="0,0,0,30">
-                        <TextBlock Style="{StaticResource Icon}" Text="&#xE753;" FontSize="34" Foreground="{StaticResource Faint}"/>
+                        <TextBlock Style="{StaticResource Icon}" Text="&#xE753;" FontSize="34" Foreground="{DynamicResource Faint}"/>
                         <TextBlock x:Name="CloudEmptyTitle" FontSize="15" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,10,0,0"/>
                         <TextBlock Text="{local:T 'Ajoute un stockage S3 ou WebDAV dans les réglages, puis envoie un fichier terminé avec un clic droit.'}"
-                                   FontSize="12" Foreground="{StaticResource Muted}" TextWrapping="Wrap" TextAlignment="Center" MaxWidth="380" Margin="0,10,0,0" TextTrimming="None"/>
+                                   FontSize="12" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" TextAlignment="Center" MaxWidth="380" Margin="0,10,0,0" TextTrimming="None"/>
                         <Button Style="{StaticResource Secondary}" Click="Settings_Click" HorizontalAlignment="Center" Margin="0,14,0,0"
                                 AutomationProperties.Name="{local:T 'Configurer un stockage'}">
                             <StackPanel Orientation="Horizontal">

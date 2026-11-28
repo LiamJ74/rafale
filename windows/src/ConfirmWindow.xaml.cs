@@ -30,7 +30,7 @@ public partial class ConfirmWindow : Window
     ConfirmWindow(AddRequest r)
     {
         InitializeComponent();
-        Theme.DarkTitleBar(this, Theme.Bg);
+        Theme.TitleBar(this, "bg");
         KeyDown += (_, e) => { if (e.Key == System.Windows.Input.Key.Escape) Close(); };
         req = r;
         dir = Store.Shared.Settings.DefaultDir;
@@ -50,7 +50,7 @@ public partial class ConfirmWindow : Window
     {
         if (!IsInitialized) return;
         NamePlaceholder.Visibility = NameBox.Text == "" ? Visibility.Visible : Visibility.Collapsed;
-        var c = Cat.Color();
+        var c = Cat.Token();
         Tile.Background = Theme.Brush(c, 0.14); Tile.BorderBrush = Theme.Brush(c, 0.28);
         TileGlyph.Text = Cat.Glyph(); TileGlyph.Foreground = Theme.Brush(c);
         var ext = Path.GetExtension(NameBox.Text).TrimStart('.').ToUpperInvariant();

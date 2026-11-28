@@ -26,9 +26,9 @@ public abstract class EntryVM : VM
     public abstract string Name { get; }
     public virtual Category Cat => Categories.Of(Name);
     public string Glyph => Cat.Glyph();
-    public Brush CatBrush => Theme.Brush(Cat.Color());
-    public Brush CatBg => Theme.Brush(Cat.Color(), 0.14);
-    public Brush CatBorder => Theme.Brush(Cat.Color(), 0.28);
+    public Brush CatBrush => Theme.Brush(Cat.Token());
+    public Brush CatBg => Theme.Brush(Cat.Token(), 0.14);
+    public Brush CatBorder => Theme.Brush(Cat.Token(), 0.28);
 }
 
 public sealed class JobVM(Job j) : EntryVM
@@ -38,8 +38,8 @@ public sealed class JobVM(Job j) : EntryVM
     public override string Name => Job.Name;
     public override Category Cat => Job.IsHLS ? Category.Video : base.Cat;
 
-    static readonly Brush red = Theme.Brush(Theme.Red), amber = Theme.Brush(Theme.Amber), faint = Theme.Brush(Theme.Faint),
-        waitBar = Theme.Brush(Colors.White, 0.25), muted = Theme.Brush(Theme.Muted);
+    static readonly Brush red = Theme.Brush("danger"), amber = Theme.Brush("warning"), faint = Theme.Brush("faint"),
+        waitBar = Theme.Brush("text", 0.25), muted = Theme.Brush("muted");
     static Visibility V(bool b) => b ? Visibility.Visible : Visibility.Collapsed;
 
     bool Active => Job.Status == "active";
@@ -52,7 +52,7 @@ public sealed class JobVM(Job j) : EntryVM
     public Visibility SpeedVis => V(Active);
     public string BadgeText => L10n.T(Job.Status switch { "paused" => "En pause", "waiting" => "En attente", _ => "Échec" });
     public Brush BadgeBrush => Job.Status switch { "paused" => amber, "waiting" => faint, _ => red };
-    public Brush BadgeBg => Theme.Brush(Job.Status switch { "paused" => Theme.Amber, "waiting" => Theme.Faint, _ => Theme.Red }, 0.14);
+    public Brush BadgeBg => Theme.Brush(Job.Status switch { "paused" => "warning", "waiting" => "faint", _ => "danger" }, 0.14);
     public Visibility BadgeVis => V(Job.Status is "paused" or "waiting" or "error");
     public Visibility PauseVis => V(Job.Status is "active" or "waiting" && !Job.IsHLS);
     public Visibility ResumeVis => V(Job.Status == "paused");
@@ -105,7 +105,7 @@ public sealed class UploadVM(CloudUpload u) : EntryVM
     public override string Id => "up:" + Upload.Id;
     public override string Name => Upload.Name;
     static Visibility V(bool b) => b ? Visibility.Visible : Visibility.Collapsed;
-    static readonly Brush red = Theme.Brush(Theme.Red), green = Theme.Brush(Theme.Green), muted = Theme.Brush(Theme.Muted);
+    static readonly Brush red = Theme.Brush("danger"), green = Theme.Brush("success"), muted = Theme.Brush("muted");
     CloudStorage? Storage => Cloud.Shared.Storage(Upload.StorageId);
 
     public double Progress => Upload.Progress;
@@ -117,7 +117,7 @@ public sealed class UploadVM(CloudUpload u) : EntryVM
     public Visibility BadgeVis => V(Upload.State != "uploading");
     public string BadgeText => L10n.T(Upload.State == "done" ? "Envoyé" : "Échec");
     public Brush BadgeBrush => Upload.State == "done" ? green : red;
-    public Brush BadgeBg => Theme.Brush(Upload.State == "done" ? Theme.Green : Theme.Red, 0.14);
+    public Brush BadgeBg => Theme.Brush(Upload.State == "done" ? "success" : "danger", 0.14);
     public Brush DetailBrush => Upload.State == "failed" ? red : muted;
     public string Detail
     {
@@ -160,33 +160,33 @@ public partial class MainWindow : Window
     readonly Dictionary<string, EntryVM> vms = [];
     readonly List<NavVM> navs;
 
-    static readonly (string key, string title, string glyph, Color color)[] statuses =
+    static readonly (string key, string title, string glyph, string color)[] statuses =
     [
-        ("all", "Tout", "", Theme.Violet), ("downloading", "En cours", "", Theme.Cyan),
-        ("completed", "Terminés", "", Theme.Green), ("paused", "En pause", "", Theme.Amber),
-        ("failed", "Échecs", "", Theme.Red),
+        ("all", "Tout", "", "accentA"), ("downloading", "En cours", "", "info"),
+        ("completed", "Terminés", "", "success"), ("paused", "En pause", "", "warning"),
+        ("failed", "Échecs", "", "danger"),
     ];
 
     public MainWindow()
     {
         InitializeComponent();
-        Theme.DarkTitleBar(this, Theme.Sidebar);
+        Theme.TitleBar(this, "sidebar");
         Icon = System.Windows.Media.Imaging.BitmapFrame.Create(new Uri("pack://application:,,,/Rafale.ico"));
         CommandBindings.Add(new CommandBinding(AddCommand, (_, _) => ShowAdd()));
         CommandBindings.Add(new CommandBinding(FindCommand, (_, _) => { Search.Focus(); Search.SelectAll(); }));
         Search.KeyDown += (_, e) => { if (e.Key == Key.Escape) { Search.Text = ""; List.Focus(); e.Handled = true; } };
 
         var st = statuses.Select(s => new NavVM { Key = s.key, Title = L10n.T(s.title), Glyph = s.glyph, Brush = Theme.Brush(s.color) }).ToList();
-        var cats = Categories.All.Select(c => new NavVM { Key = "cat:" + c, Title = c.Title(), Glyph = c.Glyph(), Brush = Theme.Brush(c.Color()) }).ToList();
+        var cats = Categories.All.Select(c => new NavVM { Key = "cat:" + c, Title = c.Title(), Glyph = c.Glyph(), Brush = Theme.Brush(c.Token()) }).ToList();
         var tools = new List<NavVM>
         {
-            new() { Key = "extension", Title = L10n.T("Extension navigateur"), Glyph = "", Brush = Theme.Brush(Theme.Muted) },
-            new() { Key = "settings", Title = L10n.T("Réglages"), Glyph = "", Brush = Theme.Brush(Theme.Muted) },
+            new() { Key = "extension", Title = L10n.T("Extension navigateur"), Glyph = "", Brush = Theme.Brush("muted") },
+            new() { Key = "settings", Title = L10n.T("Réglages"), Glyph = "", Brush = Theme.Brush("muted") },
         };
         var follow = new List<NavVM>
         {
-            new() { Key = "cloud", Title = L10n.T("Cloud"), Glyph = "\uE753", Brush = Theme.Brush(Theme.Cyan) },
-            new() { Key = "stats", Title = L10n.T("Statistiques"), Glyph = "\uE9D2", Brush = Theme.Brush(Theme.Violet) },
+            new() { Key = "cloud", Title = L10n.T("Cloud"), Glyph = "\uE753", Brush = Theme.Brush("info") },
+            new() { Key = "stats", Title = L10n.T("Statistiques"), Glyph = "\uE9D2", Brush = Theme.Brush("accentA") },
         };
         StatusNav.ItemsSource = st; CategoryNav.ItemsSource = cats; FollowNav.ItemsSource = follow; ToolsNav.ItemsSource = tools;
         navs = [.. st, .. cats, .. follow];
@@ -283,7 +283,7 @@ public partial class MainWindow : Window
         // vitesse + barre d'état
         var s = store.Settings;
         var active = store.ActiveCount > 0;
-        var dot = (Brush)FindResource(active ? "Green" : "Faint");
+        var dot = Theme.Brush(active ? "success" : "faint");
         SpeedDot.Fill = StatusDot.Fill = dot;
         ActiveText.Text = L10n.P("%lld actifs", store.ActiveCount);
         var speed = Fmt.Speed(store.TotalSpeed);

@@ -31,8 +31,8 @@ public sealed class NumberStepper : Border
     {
         Padding = new Thickness(3);
         CornerRadius = new CornerRadius(15);
-        Background = Theme.Brush(Colors.Black, 0.25);
-        BorderBrush = Theme.Brush(Colors.White, 0.08);
+        Background = Theme.Brush("recess");
+        BorderBrush = Theme.Brush("stroke");
         BorderThickness = new Thickness(1);
         HorizontalAlignment = HorizontalAlignment.Right;
         minus = Step("\uE738", -1, "−");
@@ -64,7 +64,7 @@ static class Dialogs
     /// Réglages communs aux petites fenêtres (feuilles) sombres.
     public static void Sheet(Window w)
     {
-        Theme.DarkTitleBar(w, Theme.Sidebar);
+        Theme.TitleBar(w, "sheet");
         w.SourceInitialized += (_, _) => w.ShowInTaskbar = w.Owner == null;
         w.KeyDown += (_, e) => { if (e.Key == System.Windows.Input.Key.Escape) w.Close(); };
     }

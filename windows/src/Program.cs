@@ -53,7 +53,8 @@ static class Program
         app.Startup += (_, _) =>
         {
             SetupTray();
-            Store.Shared.Start();
+            Store.Shared.Start();                 // lit les réglages (partie synchrone)
+            Theme.Apply(Store.Shared.Settings.Theme);
             StartPipeServer();
             var openUrls = args.Where(a => a != "--background").ToArray();
             if (!args.Contains("--background") && openUrls.Length == 0) app.ShowMain();

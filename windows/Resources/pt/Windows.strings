@@ -46,3 +46,8 @@
 "Propose de garder le fichier ou de le supprimer (Corbeille pour un fichier terminé)." = "Oferece manter ou excluir o arquivo (Lixeira para um arquivo concluído).";
 "Demander" = "Perguntar";
 "Garder le fichier" = "Manter o arquivo";
+
+/* Apparence (thèmes) */
+"Apparence" = "Aparência";
+"Automatique" = "Automático";
+"Suit le thème de Windows : %@ en sombre, %@ en clair" = "Segue o tema do Windows: %@ no escuro, %@ no claro";

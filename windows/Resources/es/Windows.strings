@@ -46,3 +46,8 @@
 "Propose de garder le fichier ou de le supprimer (Corbeille pour un fichier terminé)." = "Ofrece conservar o eliminar el archivo (Papelera para un archivo terminado).";
 "Demander" = "Preguntar";
 "Garder le fichier" = "Conservar el archivo";
+
+/* Apparence (thèmes) */
+"Apparence" = "Apariencia";
+"Automatique" = "Automático";
+"Suit le thème de Windows : %@ en sombre, %@ en clair" = "Sigue el tema de Windows: %@ en oscuro, %@ en claro";

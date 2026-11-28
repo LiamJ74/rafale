@@ -7,11 +7,11 @@ Get-Process Rafale, aria2c -ErrorAction SilentlyContinue | Where-Object { $_.Pat
 # met à jour l'exe installé
 Copy-Item -Force (Join-Path $PSScriptRoot '..\dist\Rafale.exe') $exe
 if ($Demo) {
-    $demo = Join-Path $env:TEMP 'rafale-demo'
-    Remove-Item -Recurse -Force $demo -ErrorAction SilentlyContinue
-    New-Item -ItemType Directory $demo | Out-Null
-    Copy-Item (Join-Path $PSScriptRoot 'demo\*') $demo
-    $env:RAFALE_SUPPORT_DIR = $demo
+    $dir = Join-Path $env:TEMP 'rafale-demo'
+    Remove-Item -Recurse -Force $dir -ErrorAction SilentlyContinue
+    New-Item -ItemType Directory $dir | Out-Null
+    Copy-Item (Join-Path $PSScriptRoot 'demo\*') $dir
+    $env:RAFALE_SUPPORT_DIR = $dir
 }
 Start-Process $exe
 'ok'

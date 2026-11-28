@@ -52,3 +52,8 @@
 "Propose de garder le fichier ou de le supprimer (Corbeille pour un fichier terminé)." = "Propose de garder le fichier ou de le supprimer (Corbeille pour un fichier terminé).";
 "Demander" = "Demander";
 "Garder le fichier" = "Garder le fichier";
+
+/* Apparence (thèmes) */
+"Apparence" = "Apparence";
+"Automatique" = "Automatique";
+"Suit le thème de Windows : %@ en sombre, %@ en clair" = "Suit le thème de Windows : %@ en sombre, %@ en clair";

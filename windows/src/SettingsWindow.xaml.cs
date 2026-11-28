@@ -3,7 +3,9 @@ using System.Diagnostics;
 using System.Linq;
 using System.Threading.Tasks;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Media;
 
 namespace Rafale;
 
@@ -28,18 +30,19 @@ public partial class SettingsWindow : Window
         OrganizeOn.IsChecked = s.Organize;
         foreach (var c in Categories.All.Where(c => c != Category.Other))
         {
-            var chip = new Border { Background = Theme.Brush(System.Windows.Media.Colors.Black, 0.2), CornerRadius = new CornerRadius(8), Padding = new Thickness(6), Margin = new Thickness(0, 0, 8, 8), Width = 150 };
+            var chip = new Border { Background = Theme.Brush("recess"), CornerRadius = new CornerRadius(8), Padding = new Thickness(6), Margin = new Thickness(0, 0, 8, 8), Width = 150 };
             var row = new StackPanel { Orientation = Orientation.Horizontal };
             row.Children.Add(new Border
             {
-                Width = 22, Height = 22, CornerRadius = new CornerRadius(6), Background = Theme.Brush(c.Color(), 0.14),
-                BorderBrush = Theme.Brush(c.Color(), 0.28), BorderThickness = new Thickness(1),
-                Child = new TextBlock { Text = c.Glyph(), Style = (Style)FindResource("Icon"), FontSize = 10, Foreground = Theme.Brush(c.Color()) },
+                Width = 22, Height = 22, CornerRadius = new CornerRadius(6), Background = Theme.Brush(c.Token(), 0.14),
+                BorderBrush = Theme.Brush(c.Token(), 0.28), BorderThickness = new Thickness(1),
+                Child = new TextBlock { Text = c.Glyph(), Style = (Style)FindResource("Icon"), FontSize = 10, Foreground = Theme.Brush(c.Token()) },
             });
             row.Children.Add(new TextBlock { Text = c.Title(), FontSize = 12, Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center });
             chip.Child = row;
             Chips.Children.Add(chip);
         }
+        BuildThemes();
         SyncLimit();
         RemoveModeBox.ItemsSource = new[] { L10n.T("Demander"), L10n.T("Garder le fichier"), L10n.T("Supprimer le fichier") };
         RemoveModeBox.SelectedIndex = Array.IndexOf(removeModes, s.RemoveMode) is var rm and >= 0 ? rm : 0;
@@ -56,6 +59,65 @@ public partial class SettingsWindow : Window
         SyncStorages();
         loading = false;
         Loaded += async (_, _) => AriaVersion.Text = await Task.Run(Aria2.Version);
+    }
+
+    // MARK: apparence
+
+    /// Vignettes « Automatique » puis les thèmes de themes.json ; un clic applique tout de suite et mémorise.
+    void BuildThemes()
+    {
+        foreach (var id in Theme.Presets.Select(p => p.Id).Prepend("auto"))
+        {
+            var name = id == "auto" ? L10n.T("Automatique") : Theme.Get(id).Title;
+            var rb = new RadioButton { GroupName = "theme", IsChecked = Theme.Choice == id, Content = Swatch(id, name) };
+            if (id == "auto") rb.ToolTip = L10n.T("Suit le thème de Windows : %@ en sombre, %@ en clair", Theme.Get("nuit").Title, Theme.Get("clair").Title);
+            rb.SetResourceReference(StyleProperty, "ThemeTile");
+            AutomationProperties.SetName(rb, name);
+            rb.Checked += (_, _) =>
+            {
+                if (loading || store.Settings.Theme == id) return;
+                store.UpdateSettings(x => x.Theme = id);
+                Theme.Apply(id);
+            };
+            Themes.Children.Add(rb);
+        }
+    }
+
+    static FrameworkElement Swatch(string id, string name)
+    {
+        var preview = new Grid { Height = 58 };
+        if (id == "auto")
+        {
+            // les deux thèmes suivis, côte à côte
+            preview.ColumnDefinitions.Add(new ColumnDefinition());
+            preview.ColumnDefinitions.Add(new ColumnDefinition());
+            var right = Mini(Theme.Get("clair"), new CornerRadius(0, 9, 9, 0), new Thickness(0, 11, 9, 11), new CornerRadius(0, 5, 5, 0));
+            Grid.SetColumn(right, 1);
+            preview.Children.Add(Mini(Theme.Get("nuit"), new CornerRadius(9, 0, 0, 9), new Thickness(9, 11, 0, 11), new CornerRadius(5, 0, 0, 5)));
+            preview.Children.Add(right);
+        }
+        else preview.Children.Add(Mini(Theme.Get(id), new CornerRadius(9), new Thickness(9, 11, 9, 11), new CornerRadius(5)));
+        var sp = new StackPanel { Width = 92 };
+        sp.Children.Add(preview);
+        sp.Children.Add(new TextBlock { Text = name, FontSize = 12, Margin = new Thickness(2, 6, 0, 1) });
+        return sp;
+    }
+
+    /// Mini-aperçu aux couleurs propres du thème : fond, carte (surface), ligne de texte, barre en dégradé.
+    static Border Mini(Theme.Preset p, CornerRadius outer, Thickness cardMargin, CornerRadius card)
+    {
+        SolidColorBrush B(string k) { var b = new SolidColorBrush(p.C[k]); b.Freeze(); return b; }
+        var col = new StackPanel();
+        col.Children.Add(new Border { Height = 4, Width = 30, HorizontalAlignment = HorizontalAlignment.Left, CornerRadius = new CornerRadius(2), Background = B("text") });
+        col.Children.Add(new Border { Height = 3, Width = 20, HorizontalAlignment = HorizontalAlignment.Left, CornerRadius = new CornerRadius(1.5), Background = B("muted"), Margin = new Thickness(0, 3, 0, 0) });
+        col.Children.Add(new Border { Height = 5, CornerRadius = new CornerRadius(2.5), Margin = new Thickness(0, 5, 0, 0),
+            Background = new LinearGradientBrush(p.C["accentA"], p.C["accentB"], 0) });
+        return new Border
+        {
+            Background = B("bg"), BorderBrush = B("stroke"), BorderThickness = new Thickness(1), CornerRadius = outer,
+            Child = new Border { Background = B("surface"), BorderBrush = B("stroke"), BorderThickness = new Thickness(1), CornerRadius = card,
+                Padding = new Thickness(6, 5, 6, 5), Margin = cardMargin, VerticalAlignment = VerticalAlignment.Center, Child = col },
+        };
     }
 
     void SyncLimit()
@@ -87,15 +149,15 @@ public partial class SettingsWindow : Window
             row.Children.Add(edit);
             row.Children.Add(new Border
             {
-                Width = 26, Height = 26, CornerRadius = new CornerRadius(7), Background = Theme.Brush(Theme.Cyan, 0.14), Margin = new Thickness(0, 0, 10, 0),
-                Child = new TextBlock { Text = "\uE753", Style = (Style)FindResource("Icon"), FontSize = 11, Foreground = Theme.Brush(Theme.Cyan) },
+                Width = 26, Height = 26, CornerRadius = new CornerRadius(7), Background = Theme.Brush("info", 0.14), Margin = new Thickness(0, 0, 10, 0),
+                Child = new TextBlock { Text = "\uE753", Style = (Style)FindResource("Icon"), FontSize = 11, Foreground = Theme.Brush("info") },
             });
             var t = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
             t.Children.Add(new TextBlock { Text = st.DisplayName, FontSize = 13 });
             t.Children.Add(new TextBlock
             {
                 Text = st.KindTitle + (st.AutoUpload ? "  ·  " + L10n.T("envoi automatique") : ""), FontSize = 11,
-                Foreground = Theme.Brush(st.AutoUpload ? Theme.Green : Theme.Muted),
+                Foreground = Theme.Brush(st.AutoUpload ? "success" : "muted"),
             });
             row.Children.Add(t);
             StoragesPanel.Children.Add(row);

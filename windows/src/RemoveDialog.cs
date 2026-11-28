@@ -29,18 +29,18 @@ static class RemoveDialog
         var head = new DockPanel();
         head.Children.Add(new Border
         {
-            Width = 40, Height = 40, CornerRadius = new CornerRadius(11), Background = Theme.Brush(Theme.Red, 0.14),
-            BorderBrush = Theme.Brush(Theme.Red, 0.28), BorderThickness = new Thickness(1), Margin = new Thickness(0, 0, 14, 0), VerticalAlignment = VerticalAlignment.Top,
+            Width = 40, Height = 40, CornerRadius = new CornerRadius(11), Background = Theme.Brush("danger", 0.14),
+            BorderBrush = Theme.Brush("danger", 0.28), BorderThickness = new Thickness(1), Margin = new Thickness(0, 0, 14, 0), VerticalAlignment = VerticalAlignment.Top,
             Child = new TextBlock { Text = "\uE74D", FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"), FontSize = 16,
-                Foreground = Theme.Brush(Theme.Red), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
+                Foreground = Theme.Brush("danger"), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
         });
         var texts = new StackPanel();
         texts.Children.Add(new TextBlock { Text = L10n.T("Supprimer aussi le fichier ?"), FontSize = 16, FontWeight = FontWeights.Bold });
-        texts.Children.Add(new TextBlock { Text = name, FontSize = 12, Foreground = Theme.Brush(Theme.Muted), Margin = new Thickness(0, 4, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis, ToolTip = name });
+        texts.Children.Add(new TextBlock { Text = name, FontSize = 12, Foreground = Theme.Brush("muted"), Margin = new Thickness(0, 4, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis, ToolTip = name });
         texts.Children.Add(new TextBlock
         {
             Text = L10n.T(finished ? "Le fichier part dans la Corbeille." : "Le fichier partiel et son fichier .aria2 seront effacés."),
-            FontSize = 12, Foreground = Theme.Brush(Theme.Faint), Margin = new Thickness(0, 8, 0, 0), TextWrapping = TextWrapping.Wrap,
+            FontSize = 12, Foreground = Theme.Brush("faint"), Margin = new Thickness(0, 8, 0, 0), TextWrapping = TextWrapping.Wrap,
         });
         head.Children.Add(texts);
         root.Children.Add(head);
@@ -50,7 +50,7 @@ static class RemoveDialog
         System.Windows.Automation.AutomationProperties.SetName(never, L10n.T("Ne plus demander"));
         var neverRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(54, 16, 0, 0) };
         neverRow.Children.Add(never);
-        neverRow.Children.Add(new TextBlock { Text = L10n.T("Ne plus demander"), FontSize = 12, Foreground = Theme.Brush(Theme.Muted), Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center });
+        neverRow.Children.Add(new TextBlock { Text = L10n.T("Ne plus demander"), FontSize = 12, Foreground = Theme.Brush("muted"), Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center });
         root.Children.Add(neverRow);
 
         var bar = new DockPanel { Margin = new Thickness(0, 20, 0, 0), LastChildFill = false };
@@ -68,8 +68,8 @@ static class RemoveDialog
             return b;
         }
         var del = B("Supprimer le fichier", "Secondary", "delete");
-        del.Foreground = Theme.Brush(Theme.Red);
-        del.BorderBrush = Theme.Brush(Theme.Red, 0.4);
+        del.Foreground = Theme.Brush("danger");
+        del.BorderBrush = Theme.Brush("danger", 0.4);
         var keep = B("Retirer de la liste", "Primary", "keep");
         keep.IsDefault = true;
         var cancel = B("Annuler", "Secondary", null);

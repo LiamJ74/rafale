@@ -13,6 +13,14 @@
 
 ---
 
+## Thèmes
+
+Six thèmes communs à toutes les apps et à l'extension — **Nuit**, **Aurore**, **Forêt**, **Graphite**, **Clair**, **Contraste élevé** — plus **Automatique** (suit le mode clair/sombre du système). Sur Android, **Material You** reprend les couleurs du fond d'écran. Chaque thème est vérifié pour le contraste (WCAG) ; la palette est dans [`docs/themes.json`](docs/themes.json).
+
+<p align="center">
+  <img src="docs/screenshots/themes/extension-themes.png" width="760" alt="Les six thèmes dans la popup de l'extension">
+</p>
+
 ## Contenu du dépôt
 
 | Partie | État |
@@ -25,10 +33,10 @@
 ## macOS
 
 <p align="center">
-  <img src="docs/screenshots/macos-stats.png" width="760" alt="Statistiques sur macOS">
+  <img src="docs/screenshots/themes/macos-aurore.png" width="760" alt="Rafale sur macOS, thème Aurore">
 </p>
 <p align="center">
-  <img src="docs/screenshots/macos-cloud.png" width="760" alt="Envois cloud sur macOS">
+  <img src="docs/screenshots/themes/macos-foret-stats.png" width="760" alt="Statistiques sur macOS, thème Forêt">
 </p>
 
 - **Jusqu'à 16 connexions par fichier** grâce à [aria2](https://aria2.github.io/), pause / reprise, limite de vitesse, téléchargements simultanés, rangement automatique par type de fichier.
@@ -54,10 +62,10 @@ Au premier lancement, Rafale installe le connecteur des navigateurs ; il reste �
 ## Windows
 
 <p align="center">
-  <img src="docs/screenshots/windows-list.png" width="760" alt="Rafale sous Windows">
+  <img src="docs/screenshots/themes/windows-foret.png" width="760" alt="Rafale sous Windows, thème Forêt">
 </p>
 <p align="center">
-  <img src="docs/screenshots/windows-stats.png" width="760" alt="Statistiques sous Windows">
+  <img src="docs/screenshots/themes/windows-stats-clair.png" width="760" alt="Statistiques sous Windows, thème Clair">
 </p>
 
 La même app que sur macOS — moteur aria2, panneau de capture, torrents, stockage cloud (secrets protégés par DPAPI), statistiques, recherche (Ctrl+F) — en app WPF native pour Windows 10/11 (x64 et ARM64). Fermer la fenêtre laisse Rafale tourner dans la zone de notification. Elle s'installe pour l'utilisateur, sans droits administrateur, et enregistre `rafale://`, `magnet:`, `.torrent` et le connecteur des navigateurs dans HKCU.
@@ -113,7 +121,7 @@ cd android
 </p>
 
 - **Récupère les téléchargements avant la fenêtre « Enregistrer sous ».** Le navigateur n'affiche rien, c'est Rafale qui ouvre sa propre confirmation.
-- **Taille minimale.** Les petits fichiers (moins de 1 Mo par défaut) restent au navigateur.
+- **Taille minimale.** Les petits fichiers (moins de 1 Mo par défaut) restent au navigateur, sauf les `.torrent`, toujours envoyés à Rafale.
 - **Clic droit → Télécharger avec Rafale** sur un lien, une image, une vidéo ou un son.
 - **Flux vidéo.** Les flux HLS (`.m3u8`) lus sur la page apparaissent dans la popup, un clic pour les enregistrer.
 - **Les téléchargements qui demandent une connexion marchent.** Les cookies, le référent et l'agent utilisateur du téléchargement sont transmis.

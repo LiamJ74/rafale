@@ -15,6 +15,7 @@ public sealed class AppSettings
     public int Connections { get; set; } = 8;
     public int? SpeedLimitKBs { get; set; }
     public bool Organize { get; set; }
+    public string Theme { get; set; } = "auto";            // auto | id de docs/themes.json (absent = auto)
     public string RemoveMode { get; set; } = "ask";      // ask | keep | delete (« Ne plus demander » mémorise le choix)
 
     [JsonIgnore] public string LimitArg => SpeedLimitKBs is int k ? $"{k}K" : "0";
@@ -85,12 +86,8 @@ public static class Categories
         Category.Archive => "\uE7B8", Category.App => "\uE7FC", Category.Image => "\uEB9F", _ => "\uE7C3",
     };
 
-    public static Color Color(this Category c) => c switch
-    {
-        Category.Video => Theme.Rgb(1.0, 0.45, 0.50), Category.Music => Theme.Cyan, Category.Document => Theme.Amber,
-        Category.Archive => Theme.Violet, Category.App => Theme.Rgb(0.45, 0.62, 1.0), Category.Image => Theme.Green,
-        _ => System.Windows.Media.Color.FromArgb(179, 255, 255, 255),
-    };
+    /// Jeton de couleur (suit le thème) : Theme.Brush(c.Token(), opacité).
+    public static string Token(this Category c) => "cat." + c;
 
     static readonly Dictionary<Category, string[]> exts = new()
     {

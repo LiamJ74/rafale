@@ -46,3 +46,8 @@
 "Propose de garder le fichier ou de le supprimer (Corbeille pour un fichier terminé)." = "Offers to keep or delete the file (Recycle Bin for a finished file).";
 "Demander" = "Ask";
 "Garder le fichier" = "Keep the file";
+
+/* Apparence (thèmes) */
+"Apparence" = "Appearance";
+"Automatique" = "Automatic";
+"Suit le thème de Windows : %@ en sombre, %@ en clair" = "Follows the Windows theme: %@ when dark, %@ when light";

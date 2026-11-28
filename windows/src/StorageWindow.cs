@@ -74,9 +74,9 @@ public sealed class StorageWindow : Window
         }
         f.Children.Add(Hint(L10n.T("Le secret est chiffré par Windows (DPAPI) pour ton compte uniquement.")));
 
-        f.Children.Add(new Border { Height = 1, Background = Theme.Brush(Colors.White, 0.08), Margin = new Thickness(0, 14, 0, 12) });
+        f.Children.Add(new Border { Height = 1, Background = Theme.Brush("stroke"), Margin = new Thickness(0, 14, 0, 12) });
         f.Children.Add(SwitchRow(L10n.T("Envoyer automatiquement les téléchargements terminés"), null, s.AutoUpload, v => { s.AutoUpload = v; Sync(); }));
-        autoPanel.Children.Add(new TextBlock { Text = L10n.T("Catégories (aucune cochée = toutes)"), FontSize = 11, Foreground = Theme.Brush(Theme.Muted), Margin = new Thickness(0, 10, 0, 6) });
+        autoPanel.Children.Add(new TextBlock { Text = L10n.T("Catégories (aucune cochée = toutes)"), FontSize = 11, Foreground = Theme.Brush("muted"), Margin = new Thickness(0, 10, 0, 6) });
         var chips = new WrapPanel();
         foreach (var c in Categories.All) chips.Children.Add(Chip(c));
         autoPanel.Children.Add(chips);
@@ -102,7 +102,7 @@ public sealed class StorageWindow : Window
         if (!isNew)
         {
             var del = Btn(L10n.T("Supprimer"), "Secondary");
-            del.Foreground = Theme.Brush(Theme.Red);
+            del.Foreground = Theme.Brush("danger");
             del.Margin = new Thickness(0, 0, 8, 0);
             del.Click += (_, _) => { Cloud.Shared.Remove(storage); Close(); };
             bar.Children.Add(del);
@@ -114,7 +114,7 @@ public sealed class StorageWindow : Window
             result.Visibility = Visibility.Collapsed;
             var err = await Cloud.Test(s, secret.Password);
             result.Text = (err == null ? "✓  " : "⚠  ") + (err ?? L10n.T("Connexion réussie : écriture et suppression OK"));
-            result.Foreground = Theme.Brush(err == null ? Theme.Green : Theme.Red);
+            result.Foreground = Theme.Brush(err == null ? "success" : "danger");
             result.Visibility = Visibility.Visible;
             test.Content = L10n.T("Tester la connexion");
             Sync();
@@ -145,8 +145,8 @@ public sealed class StorageWindow : Window
         return b;
     }
 
-    static TextBlock Label(string t) => new() { Text = t, FontSize = 11, FontWeight = FontWeights.Medium, Foreground = Theme.Brush(Theme.Muted), Margin = new Thickness(0, 0, 0, 4) };
-    static TextBlock Hint(string t) => new() { Text = t, FontSize = 10.5, Foreground = Theme.Brush(Theme.Faint), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 0) };
+    static TextBlock Label(string t) => new() { Text = t, FontSize = 11, FontWeight = FontWeights.Medium, Foreground = Theme.Brush("muted"), Margin = new Thickness(0, 0, 0, 4) };
+    static TextBlock Hint(string t) => new() { Text = t, FontSize = 10.5, Foreground = Theme.Brush("faint"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 0) };
 
     static Border Box(UIElement child)
     {
@@ -159,7 +159,7 @@ public sealed class StorageWindow : Window
     {
         var tb = new TextBox { Text = value };
         System.Windows.Automation.AutomationProperties.SetName(tb, label);
-        var ph = new TextBlock { Text = placeholder, FontSize = 12, Foreground = Theme.Brush(Theme.Faint), IsHitTestVisible = false, Margin = new Thickness(2, 0, 0, 0),
+        var ph = new TextBlock { Text = placeholder, FontSize = 12, Foreground = Theme.Brush("faint"), IsHitTestVisible = false, Margin = new Thickness(2, 0, 0, 0),
             Visibility = value == "" ? Visibility.Visible : Visibility.Collapsed };
         tb.TextChanged += (_, _) => { set(tb.Text.Trim()); ph.Visibility = tb.Text == "" ? Visibility.Visible : Visibility.Collapsed; Sync(); };
         if (req) required.Add(() => tb.Text.Trim() != "");
@@ -172,8 +172,8 @@ public sealed class StorageWindow : Window
     StackPanel Secret(string label, bool req = false)
     {
         System.Windows.Automation.AutomationProperties.SetName(secret, label);
-        secret.Foreground = Theme.Brush(Theme.Text);
-        secret.CaretBrush = Theme.Brush(Theme.Cyan);
+        secret.Foreground = Theme.Brush("text");
+        secret.CaretBrush = Theme.Brush("info");
         if (req) required.Add(() => secret.Password != "");
         var sp = new StackPanel { Margin = new Thickness(0, 0, 0, 10) };
         sp.Children.Add(Label(label)); sp.Children.Add(Box(secret));
@@ -212,7 +212,7 @@ public sealed class StorageWindow : Window
         d.Children.Add(sw);
         var t = new StackPanel();
         t.Children.Add(new TextBlock { Text = title, TextWrapping = TextWrapping.Wrap });
-        if (sub != null) t.Children.Add(new TextBlock { Text = sub, FontSize = 11, Foreground = Theme.Brush(Theme.Muted), Margin = new Thickness(0, 2, 0, 0) });
+        if (sub != null) t.Children.Add(new TextBlock { Text = sub, FontSize = 11, Foreground = Theme.Brush("muted"), Margin = new Thickness(0, 2, 0, 0) });
         d.Children.Add(t);
         return d;
     }
@@ -220,22 +220,22 @@ public sealed class StorageWindow : Window
     Button Chip(Category c)
     {
         var on = s.AutoCategories.Contains(c.ToString());
-        var check = new TextBlock { Text = "\uE73E", FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"), FontSize = 10, Foreground = Theme.Brush(Theme.Violet), VerticalAlignment = VerticalAlignment.Center };
+        var check = new TextBlock { Text = "\uE73E", FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"), FontSize = 10, Foreground = Theme.Brush("accentA"), VerticalAlignment = VerticalAlignment.Center };
         var border = new Border { CornerRadius = new CornerRadius(8), Padding = new Thickness(6, 5, 8, 5), Margin = new Thickness(0, 0, 6, 6), Width = 150, BorderThickness = new Thickness(1) };
         var row = new DockPanel();
         DockPanel.SetDock(check, Dock.Right);
         row.Children.Add(check);
         row.Children.Add(new Border
         {
-            Width = 20, Height = 20, CornerRadius = new CornerRadius(6), Background = Theme.Brush(c.Color(), 0.14), Margin = new Thickness(0, 0, 8, 0),
-            Child = new TextBlock { Text = c.Glyph(), FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"), FontSize = 10, Foreground = Theme.Brush(c.Color()), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
+            Width = 20, Height = 20, CornerRadius = new CornerRadius(6), Background = Theme.Brush(c.Token(), 0.14), Margin = new Thickness(0, 0, 8, 0),
+            Child = new TextBlock { Text = c.Glyph(), FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"), FontSize = 10, Foreground = Theme.Brush(c.Token()), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
         });
         row.Children.Add(new TextBlock { Text = c.Title(), FontSize = 12, VerticalAlignment = VerticalAlignment.Center });
         border.Child = row;
         void Paint()
         {
-            border.Background = on ? Theme.Brush(Theme.Rgb(0.49, 0.42, 1.0), 0.16) : Theme.Brush(Colors.Black, 0.2);
-            border.BorderBrush = on ? Theme.Brush(Theme.Violet, 0.4) : Brushes.Transparent;
+            border.Background = on ? Theme.Brush("accentA", 0.16) : Theme.Brush("recess");
+            border.BorderBrush = on ? Theme.Brush("accentA", 0.4) : Brushes.Transparent;
             check.Visibility = on ? Visibility.Visible : Visibility.Hidden;
         }
         Paint();
