@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string-array name="xposed_scope">
+        <item>com.brave.browser</item>
+        <item>com.brave.browser_beta</item>
+        <item>com.LiamJ74.rafale</item>
+        <item>com.android.chrome</item>
+        <item>com.chrome.beta</item>
+        <item>com.microsoft.emmx</item>
+        <item>com.vivaldi.browser</item>
+        <item>com.kiwibrowser.browser</item>
+        <item>org.cromite.cromite</item>
+        <item>com.sec.android.app.sbrowser</item>
+        <item>com.opera.browser</item>
+        <item>org.mozilla.firefox</item>
+    </string-array>
+</resources>

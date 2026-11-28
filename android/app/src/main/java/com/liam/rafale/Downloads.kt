@@ -1,0 +1,363 @@
+package com.liam.rafale
+
+import android.content.Context
+import android.content.Intent
+import android.media.MediaScannerConnection
+import android.os.Environment
+import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import java.io.IOException
+import java.net.UnknownHostException
+import java.util.UUID
+
+/** Snapshot immuable pour l'UI. */
+data class Item(
+    val id: String, val name: String, val url: String, val path: String,
+    val status: Status, val total: Long, val done: Long, val speed: Long,
+    val connections: Int, val error: String?, val resumable: Boolean, val date: Long,
+    val isTorrent: Boolean = false, val seeds: Int = 0, val stalled: Boolean = false,
+    val upSpeed: Long = 0, val uploaded: Long = 0, val sequential: Boolean = false,
+    val dest: String? = null,
+) {
+    val ratio get() = if (total > 0) uploaded.toFloat() / total else 0f
+    val progress get() = if (total > 0) (done.toFloat() / total).coerceIn(0f, 1f) else 0f
+    val eta get() = if (speed > 0 && total > done) (total - done) / speed else null
+    val category get() = Category.of(name)
+}
+
+data class Settings(
+    val maxConcurrent: Int = 3,
+    val connections: Int = 8,
+    val speedLimitKBs: Int = 0,
+    val organize: Boolean = false,
+    // torrents
+    val seedRatio: Float = 0f,          // 0 = ne pas partager après la fin
+    val seedMinutes: Int = 0,           // 0 = pas de limite de durée (si ratio > 0)
+    val uploadLimitKBs: Int = 0,
+    val listenPort: Int = 0,            // 0 = aléatoire
+    val dht: Boolean = true,
+    val lsd: Boolean = true,
+    val utp: Boolean = true,
+    val encryption: Int = 1,            // 0 forcé, 1 préféré, 2 désactivé
+    val maxPeers: Int = 200,
+    val extraTrackers: Boolean = true,
+    val sequentialDefault: Boolean = false,
+    // suppression d'un téléchargement : demander, sinon appliquer le choix mémorisé
+    val deleteAsk: Boolean = true,
+    val deleteFiles: Boolean = false,
+) {
+    fun toJson() = JSONObject().put("maxConcurrent", maxConcurrent).put("connections", connections)
+        .put("speedLimitKBs", speedLimitKBs).put("organize", organize)
+        .put("seedRatio", seedRatio.toDouble()).put("seedMinutes", seedMinutes).put("uploadLimitKBs", uploadLimitKBs)
+        .put("listenPort", listenPort).put("dht", dht).put("lsd", lsd).put("utp", utp).put("encryption", encryption)
+        .put("maxPeers", maxPeers).put("extraTrackers", extraTrackers).put("sequentialDefault", sequentialDefault)
+        .put("deleteAsk", deleteAsk).put("deleteFiles", deleteFiles)
+    companion object {
+        fun from(o: JSONObject) = Settings(o.optInt("maxConcurrent", 3), o.optInt("connections", 8),
+            o.optInt("speedLimitKBs", 0), o.optBoolean("organize", false),
+            o.optDouble("seedRatio", 0.0).toFloat(), o.optInt("seedMinutes", 0), o.optInt("uploadLimitKBs", 0),
+            o.optInt("listenPort", 0), o.optBoolean("dht", true), o.optBoolean("lsd", true), o.optBoolean("utp", true),
+            o.optInt("encryption", 1), o.optInt("maxPeers", 200), o.optBoolean("extraTrackers", true),
+            o.optBoolean("sequentialDefault", false), o.optBoolean("deleteAsk", true), o.optBoolean("deleteFiles", false))
+    }
+}
+
+/** Gestionnaire unique (process de l'app) : file d'attente, persistance, état observable. */
+object Downloads {
+    /** Contexte de l'app (chaînes localisées hors Compose). */
+    lateinit var app: Context
+        private set
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val tasks = mutableListOf<Task>()
+    private val jobs = mutableMapOf<String, Job>()
+
+    private val _items = MutableStateFlow<List<Item>>(emptyList())
+    val items: StateFlow<List<Item>> = _items
+    private val _speedHistory = MutableStateFlow(List(60) { 0L })
+    val speedHistory: StateFlow<List<Long>> = _speedHistory
+    private val _history = MutableStateFlow<List<Finished>>(emptyList())
+    /** Téléchargements terminés (pour les statistiques), indépendant de la liste qu'on peut vider. */
+    val history: StateFlow<List<Finished>> = _history
+    private val _settings = MutableStateFlow(Settings())
+    val settings: StateFlow<Settings> = _settings
+
+    val baseDir: String
+        get() = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "Rafale").path
+
+    private val stateFile get() = File(app.filesDir, "downloads.json")
+    private val settingsFile get() = File(app.filesDir, "settings.json")
+    private val historyFile get() = File(app.filesDir, "history.json")
+
+    fun init(context: Context) {
+        if (::app.isInitialized) return
+        app = context.applicationContext
+        runCatching { _settings.value = Settings.from(JSONObject(settingsFile.readText())) }
+        RateLimiter.bytesPerSec = _settings.value.speedLimitKBs * 1024L
+        runCatching {
+            val a = JSONArray(stateFile.readText())
+            for (i in 0 until a.length()) tasks.add(Task.from(a.getJSONObject(i)))
+        }
+        loadHistory()
+        Cloud.init(app)
+        publish()
+        scope.launch {
+            while (isActive) {
+                delay(1000)
+                val total = synchronized(tasks) { tasks.sumOf { it.speed } }
+                _speedHistory.value = (_speedHistory.value + total).takeLast(60)
+                publish()
+            }
+        }
+        scope.launch { while (isActive) { delay(3000); save() } }
+    }
+
+    // MARK: actions
+
+    fun add(url: String, name: String?, referrer: String? = null, cookies: String? = null,
+            userAgent: String? = null, paused: Boolean = false, connections: Int? = null, dest: String? = null) {
+        val clean = url.trim()
+        if (clean.startsWith("magnet:") || (clean.startsWith("/") && clean.endsWith(".torrent"))) {
+            addTorrent(clean, name, paused, dest); return
+        }
+        if (!clean.startsWith("http://") && !clean.startsWith("https://")) return
+        synchronized(tasks) {
+            // idempotence : même URL déjà en cours
+            if (tasks.any { it.url == clean && it.status in setOf(Status.QUEUED, Status.ACTIVE, Status.PAUSED) }) return
+        }
+        val guessed = name?.takeIf { it.isNotBlank() }
+            ?: runCatching { java.net.URLDecoder.decode(clean.substringBefore('?').substringAfterLast('/'), "UTF-8") }.getOrNull()
+            ?: ""
+        val t = Task(UUID.randomUUID().toString(), clean, guessed.ifBlank { "download" }, dirFor(dest),
+            referrer, cookies, userAgent, connections ?: _settings.value.connections, dest = dest)
+        t.status = if (paused) Status.PAUSED else Status.QUEUED
+        synchronized(tasks) { tasks.add(0, t) }
+        ensureService()
+        schedule()
+    }
+
+    /** Lien magnet ou chemin d'un fichier .torrent local. */
+    fun addTorrent(source: String, name: String? = null, paused: Boolean = false, dest: String? = null) {
+        synchronized(tasks) {
+            if (tasks.any { it.url == source && it.status != Status.DONE }) return
+        }
+        val dn = if (source.startsWith("magnet:"))
+            Regex("[?&]dn=([^&]+)").find(source)?.groupValues?.get(1)?.let { java.net.URLDecoder.decode(it, "UTF-8") }
+        else null
+        val t = Task(UUID.randomUUID().toString(), source, name?.takeIf { it.isNotBlank() } ?: dn ?: "",
+            dirFor(dest), kind = "torrent", dest = dest).also { it.sequential = _settings.value.sequentialDefault }
+        t.status = if (paused) Status.PAUSED else Status.QUEUED
+        synchronized(tasks) { tasks.add(0, t) }
+        ensureService()
+        schedule()
+    }
+
+    /** Destination « stockage » : téléchargement dans le tampon privé de l'app, envoyé puis supprimé. */
+    private fun dirFor(dest: String?) =
+        if (dest != null && Cloud.storage(dest) != null) Cloud.bufferDir.path else baseDir
+
+    fun pause(id: String) {
+        val t = find(id) ?: return
+        jobs.remove(id)?.cancel()
+        t.status = if (t.status == Status.SEEDING) Status.DONE else Status.PAUSED
+        t.speed = 0; t.upSpeed = 0
+        schedule()
+    }
+
+    fun resume(id: String) {
+        val t = find(id) ?: return
+        if (t.status == Status.PAUSED || t.status == Status.ERROR) { t.status = Status.QUEUED; t.error = null }
+        ensureService(); schedule()
+    }
+
+    fun remove(id: String, deleteFile: Boolean) {
+        val t = find(id) ?: return
+        val job = jobs.remove(id)
+        synchronized(tasks) { tasks.remove(t) }
+        schedule()
+        if (!deleteFile) { job?.cancel(); return }
+        scope.launch(Dispatchers.IO) {
+            job?.cancelAndJoin()      // le moteur a fini d'écrire avant qu'on efface
+            File(t.partPath).delete()
+            val f = File(t.path)
+            // garde-fou : jamais le dossier de téléchargement lui-même (torrent sans nom encore)
+            if (t.name.isNotBlank() && f.canonicalFile != File(t.dir).canonicalFile) {
+                if (f.isDirectory) f.deleteRecursively() else f.delete()
+            }
+        }
+    }
+
+    fun pauseAll() = synchronized(tasks) { tasks.filter { it.status == Status.ACTIVE || it.status == Status.QUEUED }.map { it.id } }.forEach(::pause)
+    fun resumeAll() = synchronized(tasks) { tasks.filter { it.status == Status.PAUSED }.map { it.id } }.forEach(::resume)
+    fun clearDone() { synchronized(tasks) { tasks.removeAll { it.status == Status.DONE } }; schedule() }
+
+    fun updateSettings(s: Settings) {
+        _settings.value = s
+        TorrentEngine.apply(s)
+        RateLimiter.bytesPerSec = s.speedLimitKBs * 1024L
+        runCatching { settingsFile.writeText(s.toJson().toString()) }
+        schedule()
+    }
+
+    // MARK: file d'attente
+
+    @Synchronized
+    private fun schedule() {
+        val max = _settings.value.maxConcurrent
+        synchronized(tasks) {
+            // les torrents en partage n'occupent pas de place dans la file
+            var running = jobs.keys.count { id -> tasks.firstOrNull { it.id == id }?.status != Status.SEEDING }
+            for (t in tasks.reversed()) {          // plus ancien d'abord
+                if (running >= max) break
+                if (t.status != Status.QUEUED || jobs.containsKey(t.id)) continue
+                running++
+                jobs[t.id] = scope.launch(Dispatchers.IO) { runTask(t) }
+            }
+        }
+        publish(); save()
+    }
+
+    private suspend fun runTask(t: Task) {
+        try {
+            // destination stockage : on envoie une fois le partage du torrent terminé (le fichier local est ensuite effacé)
+            if (t.isTorrent) {
+                TorrentEngine.run(t, _settings.value, { publish() }, { if (t.dest == null) finished(t) })
+                if (t.dest != null) finished(t)
+            } else { Engine(t) { publish() }.run(); finished(t) }
+            // un .torrent téléchargé depuis le navigateur : on lance le torrent qu'il décrit
+            if (!t.isTorrent && t.dest == null && t.name.endsWith(".torrent", true)) addTorrent(t.path)
+        } catch (e: CancellationException) {
+            if (t.status == Status.ACTIVE) t.status = Status.PAUSED
+            if (t.status == Status.SEEDING) t.status = Status.DONE
+        } catch (e: Exception) {
+            t.status = Status.ERROR
+            t.error = human(e)
+            Notifier.failed(app, t)
+        } finally {
+            t.speed = 0
+            synchronized(this) { jobs.remove(t.id) }
+            schedule()
+        }
+    }
+
+    private fun finished(t: Task) {
+        record(t)
+        val s = Cloud.storage(t.dest)
+        if (s != null) {
+            Cloud.enqueue(t.path, t.name, s, deleteLocal = true, taskId = t.id)
+            return
+        }
+        val done = if (_settings.value.organize) organize(t) else t
+        MediaScannerConnection.scanFile(app, arrayOf(done.path), null, null)
+        Notifier.done(app, done)
+        Cloud.downloadFinished(done.path, done.name)
+    }
+
+    /** Range le fichier par type ; renvoie la tâche à jour (le chemin change). */
+    private fun organize(t: Task): Task {
+        val cat = Category.of(t.name)
+        if (cat == Category.OTHER) return t
+        val dir = File(t.dir, app.getString(cat.titleRes)).apply { mkdirs() }
+        val dest = File(dir, t.name)
+        if (!dest.exists() && File(t.path).renameTo(dest)) {
+            // Task.dir est immuable : on recrée une tâche équivalente pour garder le bon chemin
+            val moved = Task(t.id, t.url, t.name, dir.path, t.referrer, t.cookies, t.userAgent, t.connections, t.createdAt, t.kind).also {
+                it.total = t.total; it.status = Status.DONE; it.finishedAt = t.finishedAt
+                synchronized(t.segments) { it.segments.addAll(t.segments) }
+            }
+            synchronized(tasks) { val i = tasks.indexOf(t); if (i >= 0) tasks[i] = moved }
+            return moved
+        }
+        return t
+    }
+
+    // MARK: historique (statistiques)
+
+    private fun loadHistory() {
+        val h = runCatching {
+            val a = JSONArray(historyFile.readText())
+            (0 until a.length()).map { Finished.from(a.getJSONObject(it)) }
+        }.getOrNull()
+        // 1re fois : on part des téléchargements terminés déjà dans la liste
+        _history.value = h ?: synchronized(tasks) {
+            tasks.filter { it.status == Status.DONE }.map { Finished(it.name, it.total.coerceAtLeast(0), it.finishedAt.takeIf { f -> f > 0 } ?: it.createdAt) }
+        }.also { saveHistory(it) }
+    }
+
+    private fun record(t: Task) {
+        _history.value = (listOf(Finished(t.name, t.total.coerceAtLeast(0), t.finishedAt.takeIf { it > 0 } ?: System.currentTimeMillis())) +
+            _history.value).take(5000)
+        saveHistory(_history.value)
+    }
+
+    private fun saveHistory(h: List<Finished>) = runCatching {
+        historyFile.writeText(JSONArray().apply { h.forEach { put(it.toJson()) } }.toString())
+    }
+
+    private fun human(e: Exception): String = when (e) {
+        is HttpError -> when (e.code) {
+            403 -> app.getString(R.string.err_403)
+            404 -> app.getString(R.string.err_404)
+            429 -> app.getString(R.string.err_429)
+            in 500..599 -> app.getString(R.string.err_5xx, e.code)
+            else -> app.getString(R.string.err_http, e.code)
+        }
+        is UnknownHostException -> app.getString(R.string.err_offline)
+        is java.net.SocketTimeoutException -> app.getString(R.string.err_timeout)
+        is IOException -> if (e.message?.contains("ENOSPC") == true) app.getString(R.string.err_no_space) else (e.message ?: app.getString(R.string.err_network))
+        else -> e.message ?: e.javaClass.simpleName
+    }
+
+    // MARK: état
+
+    private fun find(id: String) = synchronized(tasks) { tasks.firstOrNull { it.id == id } }
+
+    private fun publish() {
+        _items.value = synchronized(tasks) {
+            tasks.map {
+                Item(it.id, it.name, it.url, it.path, it.status, it.total, it.done, it.speed,
+                    it.activeConnections, it.error, it.resumable, if (it.status == Status.DONE) it.finishedAt else it.createdAt,
+                    it.isTorrent, it.seeds,
+                    // aucun octet reçu depuis 5 s alors que le téléchargement tourne
+                    it.status == Status.ACTIVE && System.currentTimeMillis() - it.lastByteAt > 5000,
+                    it.upSpeed, it.uploaded, it.sequential, it.dest)
+            }
+        }
+        Notifier.progress(app, _items.value)
+    }
+
+    @Synchronized
+    private fun save() {
+        val a = JSONArray()
+        synchronized(tasks) { tasks.forEach { a.put(it.toJson()) } }
+        runCatching {
+            val tmp = File(stateFile.path + ".tmp")
+            tmp.writeText(a.toString()); tmp.renameTo(stateFile)
+        }
+    }
+
+    /** Relance la file (à l'ouverture de l'app, après un redémarrage du téléphone). */
+    fun kick() { if (hasWork) { ensureService(); schedule() } }
+
+    val hasWork get() = Cloud.hasWork ||
+        synchronized(tasks) { tasks.any { it.status == Status.ACTIVE || it.status == Status.QUEUED || it.status == Status.SEEDING } }
+
+    fun setSequential(id: String, on: Boolean) { find(id)?.let { it.sequential = on; TorrentEngine.refreshFlags(it) }; publish() }
+    fun setSkipped(id: String, skip: Set<Int>) {
+        find(id)?.let { it.skipFiles.clear(); it.skipFiles.addAll(skip); TorrentEngine.refreshFlags(it) }; save()
+    }
+    fun torrentFiles(id: String) = TorrentEngine.files(id)
+
+    private fun ensureService() {
+        runCatching { app.startForegroundService(Intent(app, DownloadService::class.java)) }
+    }
+}
+
+/** Téléchargement terminé, gardé pour les statistiques. */
+data class Finished(val name: String, val size: Long, val date: Long) {
+    fun toJson(): JSONObject = JSONObject().put("n", name).put("s", size).put("d", date)
+    companion object { fun from(o: JSONObject) = Finished(o.getString("n"), o.optLong("s"), o.optLong("d")) }
+}

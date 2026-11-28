@@ -24,9 +24,40 @@
 | Part | Status |
 | --- | --- |
 | [`extension/`](extension) — browser extension (Chromium, Manifest V3) | ✅ Available |
+| [`android/`](android) — Android app (Kotlin, Compose) | ✅ Available |
 | macOS app (SwiftUI + aria2) | 🚧 Being finished, coming to this repo |
 | Windows app (WPF, .NET) | 🚧 Being finished, coming to this repo |
-| Android app (Kotlin, Compose) | 🚧 Being finished, coming to this repo |
+
+## Android
+
+<p align="center">
+  <img src="docs/screenshots/android-fold-home.png" width="720" alt="Rafale on a foldable, unfolded">
+</p>
+
+- **Segmented downloads** with pause, resume, retries and a speed limit; progress in the notification shade with Pause / Resume / Cancel.
+- **Torrents** (magnet links and `.torrent` files) with µTorrent‑style settings: seeding ratio and time, port, DHT, LSD, encryption, connection and upload limits, file selection, sequential download.
+- **Opens from anywhere**: share a link to Rafale, open a `.torrent` from a file manager, tap a magnet link.
+- **Cloud storage**: S3‑compatible (AWS, Cloudflare R2, Backblaze B2, MinIO), WebDAV, FTP/FTPS, SFTP and SCP. Send finished downloads automatically, download straight into a storage, or send files by hand to several storages at once — and manage every uploaded file in one place. Secrets are encrypted with the Android Keystore.
+- **Statistics** by day and by file type, **search** across names and links, a two‑column layout on foldables and tablets.
+- English, French, Spanish and Portuguese.
+
+### Catching browser downloads
+
+| Mode | Browsers | How |
+| --- | --- | --- |
+| Without root | Firefox | Settings → Downloads → *External download manager* → Rafale |
+| Without root | any | Share the link to Rafale |
+| Root (Xposed / LSPosed / Vector module) | Brave, Chrome, Edge, Vivaldi, Opera, Samsung Internet, Firefox | Enable the Rafale module, tick the browsers in its scope, force‑stop them. Downloads go straight to Rafale; the browser shows nothing. |
+
+### Build
+
+Requires the Android SDK (minSdk 31) and JDK 17+.
+
+```sh
+cd android
+./gradlew assembleDebug      # → app/build/outputs/apk/debug/app-debug.apk
+./gradlew testDebugUnitTest  # S3 signature test vectors; RAFALE_IT=1 also runs the live storage tests
+```
 
 ## The browser extension
 

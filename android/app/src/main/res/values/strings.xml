@@ -1,0 +1,332 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name" translatable="false">Rafale</string>
+    <!-- libellés des intent-filters (à brancher dans le manifeste) -->
+    <string name="label_download_with">Télécharger avec Rafale</string>
+    <string name="label_open_with">Ouvrir avec Rafale</string>
+
+    <!-- filtres -->
+    <string name="filter_all">Tout</string>
+    <string name="filter_running">En cours</string>
+    <string name="filter_done">Terminés</string>
+    <string name="filter_paused">En pause</string>
+    <string name="filter_failed">Échecs</string>
+
+    <!-- catégories (aussi noms des dossiers de rangement) -->
+    <string name="cat_video">Vidéos</string>
+    <string name="cat_music">Musique</string>
+    <string name="cat_documents">Documents</string>
+    <string name="cat_archives">Archives</string>
+    <string name="cat_apps">Programmes</string>
+    <string name="cat_images">Images</string>
+    <string name="cat_other">Autres</string>
+
+    <!-- accueil -->
+    <string name="action_pause_all">Tout suspendre</string>
+    <string name="action_resume_all">Tout reprendre</string>
+    <string name="settings">Réglages</string>
+    <string name="storage_banner">Autorise l\'accès aux fichiers pour enregistrer dans Téléchargements/Rafale</string>
+    <string name="action_allow">Autoriser</string>
+    <string name="clipboard_link_copied">Lien copié</string>
+    <string name="action_ignore">Ignorer</string>
+    <string name="action_download">Télécharger</string>
+    <string name="action_later">Plus tard</string>
+    <string name="action_add">Ajouter</string>
+    <string name="speed">Vitesse</string>
+    <plurals name="active_count">
+        <item quantity="one">%d actif</item>
+        <item quantity="many">%d actifs</item>
+        <item quantity="other">%d actifs</item>
+    </plurals>
+    <string name="speed_limited">Limité à %s</string>
+    <string name="speed_unlimited">Sans limite</string>
+    <plurals name="connections">
+        <item quantity="one">%d connexion</item>
+        <item quantity="many">%d connexions</item>
+        <item quantity="other">%d connexions</item>
+    </plurals>
+
+    <!-- ligne de téléchargement -->
+    <string name="status_connecting">Connexion…</string>
+    <string name="status_paused">En pause</string>
+    <string name="status_queued">En attente</string>
+    <string name="status_failed">Échec</string>
+    <string name="action_pause">Suspendre</string>
+    <string name="action_stop_seeding">Arrêter le partage</string>
+    <string name="action_resume">Reprendre</string>
+    <string name="action_retry">Réessayer</string>
+    <string name="action_share">Partager</string>
+    <string name="action_more">Plus</string>
+    <string name="action_open">Ouvrir</string>
+    <string name="menu_torrent_files">Fichiers du torrent…</string>
+    <string name="menu_sequential">Téléchargement séquentiel</string>
+    <string name="menu_sha256">Calculer le SHA-256</string>
+    <string name="menu_copy_link">Copier le lien</string>
+    <string name="menu_remove">Retirer de la liste</string>
+    <string name="menu_delete_file">Supprimer le fichier</string>
+    <string name="size_of">%1$s sur %2$s</string>
+    <string name="error_generic">Erreur</string>
+    <string name="detail_no_resume">%s · ce serveur ne permet pas la reprise</string>
+    <string name="detail_queued">Démarre dès qu\'une place se libère</string>
+    <string name="detail_seeding">Terminé · en partage · ratio %1$s · %2$s</string>
+    <string name="eta_left">reste %s</string>
+    <plurals name="peers">
+        <item quantity="one">%d pair</item>
+        <item quantity="many">%d pairs</item>
+        <item quantity="other">%d pairs</item>
+    </plurals>
+    <plurals name="sources">
+        <item quantity="one">%d source</item>
+        <item quantity="many">%d sources</item>
+        <item quantity="other">%d sources</item>
+    </plurals>
+    <string name="detail_torrent_searching">Recherche des pairs et des infos du torrent…</string>
+    <string name="detail_stalled">%s  ·  le serveur ne répond pas, nouvelle tentative…</string>
+
+    <!-- fichiers du torrent -->
+    <string name="torrent_files">Fichiers du torrent</string>
+    <string name="torrent_files_pending">La liste des fichiers sera disponible dès que les infos du torrent auront été récupérées.</string>
+    <string name="action_apply">Appliquer</string>
+
+    <!-- SHA-256 / ouverture -->
+    <string name="sha_computing">Calcul du SHA-256…</string>
+    <string name="file_not_found">Fichier introuvable</string>
+    <string name="sha_copied">(copié dans le presse-papiers)</string>
+    <string name="no_app_to_open">Aucune app pour ouvrir ce fichier</string>
+
+    <!-- état vide -->
+    <string name="empty_title_first">Ajoute ton premier lien</string>
+    <string name="empty_title_none">Rien ici pour l\'instant</string>
+    <string name="empty_hint">Télécharge un fichier dans Brave : Rafale le prend en charge. Tu peux aussi partager un lien vers Rafale, ou appuyer sur +.</string>
+    <string name="action_add_link">Ajouter un lien</string>
+
+    <!-- ajout de liens -->
+    <string name="add_links_title">Ajouter des liens</string>
+    <string name="add_links_placeholder">Un lien par ligne</string>
+    <string name="add_links_none">Aucun lien valide</string>
+    <plurals name="links_ready">
+        <item quantity="one">%d lien prêt</item>
+        <item quantity="many">%d liens prêts</item>
+        <item quantity="other">%d liens prêts</item>
+    </plurals>
+
+    <!-- réglages -->
+    <string name="set_concurrent">Téléchargements simultanés</string>
+    <string name="set_connections">Connexions par fichier</string>
+    <string name="set_connections_hint">Au-delà de 8, certains serveurs refusent (erreur 429).</string>
+    <string name="set_speed_limit">Limite de vitesse</string>
+    <string name="limit_none">Aucune</string>
+    <string name="set_organize">Ranger par type</string>
+    <string name="set_organize_hint">Vidéos, Musique, Archives… dans Téléchargements/Rafale</string>
+    <string name="set_location_hint">Les fichiers vont dans Téléchargements/Rafale.</string>
+    <string name="set_torrents">Torrents</string>
+    <string name="set_seed_after">Partager après le téléchargement</string>
+    <string name="seed_no">Non</string>
+    <string name="seed_ratio">Ratio %s</string>
+    <string name="set_seed_max">Durée maximale de partage</string>
+    <string name="set_upload_limit">Limite d\'envoi</string>
+    <string name="set_max_peers">Pairs max</string>
+    <plurals name="total_connections">
+        <item quantity="one">%d connexion au total</item>
+        <item quantity="many">%d connexions au total</item>
+        <item quantity="other">%d connexions au total</item>
+    </plurals>
+    <string name="set_encryption">Chiffrement</string>
+    <string name="enc_forced">Forcé</string>
+    <string name="enc_preferred">Préféré</string>
+    <string name="enc_disabled">Désactivé</string>
+    <string name="set_listen_port">Port d\'écoute</string>
+    <string name="port_random">Aléatoire</string>
+    <string name="set_dht_hint">Trouver des pairs sans tracker</string>
+    <string name="set_lsd">Découverte locale (LSD)</string>
+    <string name="set_lsd_hint">Pairs sur le même réseau Wi-Fi</string>
+    <string name="set_utp_hint">Protocole µTP (moins de congestion)</string>
+    <string name="set_extra_trackers">Trackers publics en plus</string>
+    <string name="set_extra_trackers_hint">Ajoute des trackers ouverts pour trouver plus de pairs</string>
+    <string name="set_seq_default">Séquentiel par défaut</string>
+    <string name="set_seq_default_hint">Télécharge dans l\'ordre pour lire une vidéo en cours de route</string>
+    <string name="mode_root">Mode root</string>
+    <string name="mode_noroot">Mode sans root</string>
+    <string name="mode_root_desc">Le module Vector est actif : les téléchargements de Brave arrivent directement dans Rafale (« Demander où télécharger » doit être activé dans Brave).</string>
+    <string name="mode_noroot_desc">Envoie un lien à Rafale avec Partager ou « Ouvrir avec », ou copie-le : Rafale le propose à l\'ouverture. Avec root + Vector, active le module Rafale pour capturer Brave automatiquement.</string>
+    <string name="cd_decrease">Moins</string>
+    <string name="cd_increase">Plus</string>
+
+    <!-- capture -->
+    <string name="capture_unreadable_torrent">Fichier .torrent illisible</string>
+    <string name="capture_title">Lien capturé</string>
+    <string name="capture_waiting">+%d en attente</string>
+    <string name="action_close">Fermer</string>
+    <string name="downloads_folder">Téléchargements/Rafale</string>
+    <string name="capture_download_all">Tout télécharger (%d)</string>
+
+    <!-- notifications -->
+    <string name="ch_progress">Téléchargements en cours</string>
+    <string name="ch_done">Téléchargements terminés</string>
+    <string name="notif_running">%d en cours</string>
+    <string name="notif_queued">%d en attente</string>
+    <string name="notif_ready">Prêt</string>
+    <string name="notif_paused">En pause · %s</string>
+    <string name="notif_pause">Pause</string>
+    <string name="notif_cancel">Annuler</string>
+    <string name="notif_done">Téléchargement terminé</string>
+    <string name="notif_failed">Échec : %s</string>
+    <string name="percent">%d %%</string>
+
+    <!-- erreurs -->
+    <string name="err_403">Accès refusé (403) : lien expiré ou connexion au site requise</string>
+    <string name="err_404">Fichier introuvable (404)</string>
+    <string name="err_429">Le serveur refuse autant de connexions (429) : réessaie avec moins</string>
+    <string name="err_5xx">Le serveur a un problème (%d), réessaie plus tard</string>
+    <string name="err_http">Le serveur a répondu %d</string>
+    <string name="err_offline">Pas de connexion internet</string>
+    <string name="err_timeout">Le serveur ne répond pas</string>
+    <string name="err_no_space">Plus de place sur le téléphone</string>
+    <string name="err_network">Erreur réseau</string>
+    <string name="err_rename">Impossible de renommer le fichier</string>
+    <string name="err_redirects">Trop de redirections</string>
+    <string name="torrent_fetching_meta">Récupération des infos du torrent…</string>
+    <string name="torrent_no_peers">Aucun pair trouvé pour ce lien magnet</string>
+
+    <!-- unités : octet, kilo, méga, giga, téra -->
+    <string-array name="byte_units">
+        <item>o</item>
+        <item>Ko</item>
+        <item>Mo</item>
+        <item>Go</item>
+        <item>To</item>
+    </string-array>
+    <string name="side_status">État</string>
+    <string name="side_categories">Catégories</string>
+
+    <!-- cloud, statistiques, recherche, suppression -->
+    <string name="screen_downloads">Téléchargements</string>
+    <string name="screen_cloud">Cloud</string>
+    <string name="screen_stats">Statistiques</string>
+    <string name="side_views">Vues</string>
+    <string name="search_hint">Rechercher un nom ou un lien</string>
+    <string name="action_clear">Effacer</string>
+    <string name="action_save">Enregistrer</string>
+    <string name="action_retry_upload">Réessayer l\'envoi</string>
+    <string name="link_copied">Lien copié</string>
+    <string name="menu_delete">Supprimer…</string>
+    <string name="menu_send_to">Envoyer vers…</string>
+    <string name="menu_copy_remote_link">Copier le lien distant</string>
+    <string name="remove_title">Supprimer aussi le fichier ?</string>
+    <string name="remove_hint_done">« Retirer de la liste » garde le fichier sur le téléphone.</string>
+    <string name="remove_hint_partial">Le téléchargement est arrêté. « Retirer de la liste » garde la partie déjà reçue (.rafale).</string>
+    <string name="remove_hint_torrent">« Supprimer le fichier » efface tous les fichiers du torrent.</string>
+    <string name="remove_keep_file">Retirer de la liste</string>
+    <string name="remove_never_ask">Ne plus demander</string>
+    <string name="set_delete_ask">Demander avant de supprimer</string>
+    <string name="set_delete_ask_hint">Sinon, ce choix est appliqué directement :</string>
+    <string name="cloud_storages">Stockages</string>
+    <string name="cloud_uploads">Fichiers envoyés</string>
+    <string name="cloud_add_storage">Ajouter</string>
+    <string name="cloud_empty_none">Aucun stockage configuré</string>
+    <string name="cloud_empty_uploads">Aucun envoi pour l\'instant</string>
+    <string name="cloud_empty_hint">Ajoute un stockage (S3, WebDAV, FTP, SFTP ou SCP) avec « Ajouter », puis envoie un téléchargement terminé avec « Envoyer vers… » dans son menu.</string>
+    <string name="cloud_sent">Envoyé</string>
+    <string name="cloud_delete_remote">Supprimer du stockage</string>
+    <string name="cloud_delete_failed">Suppression impossible : %s</string>
+    <string name="cloud_not_sent_yet">Pas encore envoyé</string>
+    <string name="cloud_retrying">Nouvelle tentative %1$d/3 : %2$s</string>
+    <string name="cloud_test">Tester la connexion</string>
+    <string name="cloud_testing">Test…</string>
+    <string name="cloud_test_ok">Connexion réussie : écriture et suppression OK</string>
+    <string name="cloud_remove_storage">Supprimer ce stockage</string>
+    <string name="cloud_remove_storage_confirm">Les fichiers distants ne sont pas effacés.</string>
+    <string name="cloud_err_auth">Identifiants refusés</string>
+    <string name="cloud_err_denied">Accès refusé (403)</string>
+    <string name="cloud_err_denied_detail">Accès refusé : %s</string>
+    <string name="cloud_err_not_found">Introuvable (404) : vérifie le bucket ou l\'URL</string>
+    <string name="cloud_err_config">Adresse ou bucket invalide</string>
+    <string name="cloud_err_response">Réponse du serveur invalide</string>
+    <string name="cloud_err_host_key">L\'empreinte du serveur SSH a changé : connexion refusée. Si c\'est voulu, oublie l\'empreinte dans le stockage.</string>
+    <string name="cloud_err_host">Serveur introuvable</string>
+    <string name="cloud_err_refused">Connexion refusée par le serveur</string>
+    <string name="cloud_err_tls">Erreur TLS : %s</string>
+    <string name="cloud_err_local_missing">Fichier local introuvable</string>
+    <string name="cloud_err_storage_gone">Stockage supprimé</string>
+    <string name="kind_s3">Stockage S3 compatible</string>
+    <string name="kind_webdav">WebDAV</string>
+    <string name="kind_ftp">FTP / FTPS</string>
+    <string name="kind_sftp">SFTP (SSH)</string>
+    <string name="kind_scp">SCP (SSH)</string>
+    <string name="mode_manual">Manuel</string>
+    <string name="mode_auto">Envoi automatique</string>
+    <string name="mode_direct">Télécharger directement</string>
+    <string name="mode_manual_hint">Envoie un téléchargement terminé avec « Envoyer vers… ».</string>
+    <string name="mode_auto_hint">Envoyer automatiquement après le téléchargement.</string>
+    <string name="mode_direct_hint">Proposé comme destination à l\'ajout d\'un lien : le fichier passe par un dossier tampon de l\'app, est envoyé, puis effacé du téléphone.</string>
+    <string name="f_name">Nom</string>
+    <string name="f_name_hint">Mon stockage</string>
+    <string name="f_endpoint">Endpoint</string>
+    <string name="f_endpoint_hint">R2 : https://&lt;compte&gt;.r2.cloudflarestorage.com (région « auto ») · B2 : https://s3.&lt;région&gt;.backblazeb2.com · MinIO : http://ip:9000</string>
+    <string name="f_region">Région</string>
+    <string name="f_bucket">Bucket</string>
+    <string name="f_prefix">Préfixe</string>
+    <string name="f_prefix_hint">rafale/ (facultatif)</string>
+    <string name="f_access_key">Access key</string>
+    <string name="f_secret_key">Clé secrète</string>
+    <string name="f_path_style">Adresse en chemin</string>
+    <string name="f_path_style_hint">endpoint/bucket (MinIO, B2) ; désactivé : bucket.endpoint</string>
+    <string name="f_user">Utilisateur</string>
+    <string name="f_password">Mot de passe</string>
+    <string name="f_password_or_key">Mot de passe ou clé privée</string>
+    <string name="f_key_hint">Clé privée : colle le contenu PEM (-----BEGIN …), sans phrase de passe.</string>
+    <string name="f_folder">Dossier</string>
+    <string name="f_folder_hint">Rafale (facultatif)</string>
+    <string name="f_folder_remote_hint">/srv/rafale ou relatif au dossier de l\'utilisateur</string>
+    <string name="f_host">Serveur</string>
+    <string name="f_port">Port</string>
+    <string name="f_ftps">FTPS (TLS explicite)</string>
+    <string name="f_ftps_hint">Chiffre la connexion ; le certificat doit être valide.</string>
+    <string name="f_host_key">Empreinte du serveur</string>
+    <string name="f_host_key_none">Acceptée et mémorisée à la première connexion</string>
+    <string name="f_host_key_forget">Oublier</string>
+    <string name="f_secret_note">Le secret est chiffré par le Keystore Android, jamais enregistré en clair.</string>
+    <string name="f_mode">Mode</string>
+    <string name="f_categories">Types de fichier (aucun coché = tous)</string>
+    <string name="f_delete_local">Supprimer le fichier local après envoi</string>
+    <string name="f_delete_local_hint">Seulement une fois l\'envoi réussi.</string>
+    <string name="send_to_title">Envoyer vers…</string>
+    <string name="send_to_action">Envoyer</string>
+    <string name="send_to_configure">Ajoute un stockage depuis l\'écran Cloud.</string>
+    <string name="dest_title">Destination</string>
+    <string name="dest_phone">Téléphone</string>
+    <string name="dest_storage">Directement dans %s</string>
+    <string name="dest_pending">Sera envoyé vers %s</string>
+    <string name="dest_uploading">Envoi vers %1$s : %2$d %%</string>
+    <string name="dest_done">Dans %s · touche pour copier le lien</string>
+    <string name="dest_failed">Échec de l\'envoi vers %1$s : %2$s</string>
+    <string name="notif_uploading">%1$s → %2$s</string>
+    <string name="notif_upload_done">Envoi terminé</string>
+    <string name="notif_upload_failed">Échec de l\'envoi : %s</string>
+    <string name="stats_7d">7 jours</string>
+    <string name="stats_30d">30 jours</string>
+    <string name="stats_90d">90 jours</string>
+    <string name="stats_volume">Volume</string>
+    <string name="stats_count">Nombre</string>
+    <string name="stats_files">Fichiers</string>
+    <string name="stats_files_lc">fichiers</string>
+    <string name="stats_in_total">au total</string>
+    <string name="stats_per_day">Moyenne par jour</string>
+    <string name="stats_biggest">Plus gros fichier</string>
+    <string name="stats_volume_per_day">Volume par jour</string>
+    <string name="stats_count_per_day">Téléchargements par jour</string>
+    <string name="stats_by_type">Par type de fichier</string>
+    <string name="stats_empty">Aucun téléchargement sur cette période</string>
+    <string name="stats_tap_hint">Touche une barre pour le détail du jour</string>
+    <string name="stats_footnote">Calculé depuis l\'historique des téléchargements terminés (conservé même si tu vides la liste).</string>
+    <plurals name="files_count">
+        <item quantity="one">%d fichier</item>
+        <item quantity="many">%d fichiers</item>
+        <item quantity="other">%d fichiers</item>
+    </plurals>
+    <plurals name="notif_uploads">
+        <item quantity="one">%d envoi</item>
+        <item quantity="many">%d envois</item>
+        <item quantity="other">%d envois</item>
+    </plurals>
+</resources>

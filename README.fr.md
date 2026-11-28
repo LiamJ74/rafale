@@ -18,9 +18,40 @@
 | Partie | État |
 | --- | --- |
 | [`extension/`](extension) — extension navigateur (Chromium, Manifest V3) | ✅ Disponible |
+| [`android/`](android) — app Android (Kotlin, Compose) | ✅ Disponible |
 | App macOS (SwiftUI + aria2) | 🚧 En finition, arrive dans ce dépôt |
 | App Windows (WPF, .NET) | 🚧 En finition, arrive dans ce dépôt |
-| App Android (Kotlin, Compose) | 🚧 En finition, arrive dans ce dépôt |
+
+## Android
+
+<p align="center">
+  <img src="docs/screenshots/android-fold-home.png" width="720" alt="Rafale sur un pliable ouvert">
+</p>
+
+- **Téléchargements segmentés** avec pause, reprise, nouvelles tentatives et limite de vitesse ; progression dans les notifications avec Pause / Reprendre / Annuler.
+- **Torrents** (liens magnet et fichiers `.torrent`) avec des réglages façon µTorrent : ratio et durée de partage, port, DHT, LSD, chiffrement, limites de connexions et d'envoi, choix des fichiers, téléchargement séquentiel.
+- **S'ouvre de partout** : partage d'un lien vers Rafale, `.torrent` ouvert depuis un gestionnaire de fichiers, lien magnet.
+- **Stockage cloud** : S3 compatible (AWS, Cloudflare R2, Backblaze B2, MinIO), WebDAV, FTP/FTPS, SFTP et SCP. Envoi automatique des téléchargements terminés, téléchargement direct dans un stockage, ou envoi manuel vers plusieurs stockages à la fois, et tous les fichiers envoyés gérés au même endroit. Secrets chiffrés par le Keystore Android.
+- **Statistiques** par jour et par type de fichier, **recherche** sur les noms et les liens, disposition en deux colonnes sur pliables et tablettes.
+- En français, anglais, espagnol et portugais.
+
+### Récupérer les téléchargements des navigateurs
+
+| Mode | Navigateurs | Comment |
+| --- | --- | --- |
+| Sans root | Firefox | Paramètres → Téléchargements → *Gestionnaire de téléchargement externe* → Rafale |
+| Sans root | tous | Partager le lien vers Rafale |
+| Root (module Xposed / LSPosed / Vector) | Brave, Chrome, Edge, Vivaldi, Opera, Samsung Internet, Firefox | Activer le module Rafale, cocher les navigateurs dans sa portée, forcer leur arrêt. Les téléchargements partent directement dans Rafale, le navigateur n'affiche rien. |
+
+### Compilation
+
+Il faut le SDK Android (minSdk 31) et un JDK 17 ou plus.
+
+```sh
+cd android
+./gradlew assembleDebug      # → app/build/outputs/apk/debug/app-debug.apk
+./gradlew testDebugUnitTest  # vecteurs de test de la signature S3 ; RAFALE_IT=1 lance aussi les tests réels de stockage
+```
 
 ## L'extension
 
