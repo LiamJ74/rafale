@@ -1,0 +1,150 @@
+{
+  "_doc": "Rafale theme presets, shared by every platform. Colors are sRGB hex. accent = gradient from accentA to accentB (buttons, progress bars, selection); onAccent = text drawn on it. 'auto' follows the OS: dark -> nuit, light -> clair.",
+  "default": "auto",
+  "themes": [
+    {
+      "id": "nuit",
+      "name": {
+        "fr": "Nuit",
+        "en": "Night",
+        "es": "Noche",
+        "pt": "Noite"
+      },
+      "dark": true,
+      "bg": "#0F0D18",
+      "glow": "#2A2150",
+      "surface": "#1D1A2A",
+      "stroke": "#2E2A40",
+      "text": "#EEEAF8",
+      "muted": "#A39DBB",
+      "faint": "#6F6A86",
+      "accentA": "#8B7BFF",
+      "accentB": "#45B4F8",
+      "onAccent": "#120F24",
+      "success": "#3ECF7A",
+      "warning": "#F5B84A",
+      "danger": "#FF6B7A",
+      "info": "#45B4F8"
+    },
+    {
+      "id": "aurore",
+      "name": {
+        "fr": "Aurore",
+        "en": "Dawn",
+        "es": "Aurora",
+        "pt": "Aurora"
+      },
+      "dark": true,
+      "bg": "#170E14",
+      "glow": "#4A1F33",
+      "surface": "#24161F",
+      "stroke": "#3A2432",
+      "text": "#F8ECF1",
+      "muted": "#C3A3B3",
+      "faint": "#866877",
+      "accentA": "#FF6F91",
+      "accentB": "#FFB15C",
+      "onAccent": "#1A0B12",
+      "success": "#4ED68C",
+      "warning": "#FFC062",
+      "danger": "#FF7A85",
+      "info": "#FF9F7A"
+    },
+    {
+      "id": "foret",
+      "name": {
+        "fr": "Forêt",
+        "en": "Forest",
+        "es": "Bosque",
+        "pt": "Floresta"
+      },
+      "dark": true,
+      "bg": "#0A1411",
+      "glow": "#163A2E",
+      "surface": "#13211C",
+      "stroke": "#22362E",
+      "text": "#E7F4EE",
+      "muted": "#97B8AA",
+      "faint": "#5F7D70",
+      "accentA": "#34D399",
+      "accentB": "#38BDD8",
+      "onAccent": "#06140F",
+      "success": "#4ADE80",
+      "warning": "#FACC6B",
+      "danger": "#FB7185",
+      "info": "#38BDD8"
+    },
+    {
+      "id": "graphite",
+      "name": {
+        "fr": "Graphite",
+        "en": "Graphite",
+        "es": "Grafito",
+        "pt": "Grafite"
+      },
+      "dark": true,
+      "bg": "#111214",
+      "glow": "#25272C",
+      "surface": "#1B1C1F",
+      "stroke": "#2D2F33",
+      "text": "#EDEEF0",
+      "muted": "#A3A6AD",
+      "faint": "#6D7077",
+      "accentA": "#E4E6EA",
+      "accentB": "#A9AEB7",
+      "onAccent": "#111214",
+      "success": "#5BD08A",
+      "warning": "#E8BA5A",
+      "danger": "#F07C86",
+      "info": "#9FB4D0"
+    },
+    {
+      "id": "clair",
+      "name": {
+        "fr": "Clair",
+        "en": "Light",
+        "es": "Claro",
+        "pt": "Claro"
+      },
+      "dark": false,
+      "bg": "#F5F5F9",
+      "glow": "#E4E0FF",
+      "surface": "#FFFFFF",
+      "stroke": "#E1E0EA",
+      "text": "#1B1930",
+      "muted": "#5B5772",
+      "faint": "#8F8BA3",
+      "accentA": "#6A57F5",
+      "accentB": "#1477BD",
+      "onAccent": "#FFFFFF",
+      "success": "#137A42",
+      "warning": "#A96500",
+      "danger": "#C8303F",
+      "info": "#1A7FC4"
+    },
+    {
+      "id": "contraste",
+      "name": {
+        "fr": "Contraste élevé",
+        "en": "High contrast",
+        "es": "Alto contraste",
+        "pt": "Alto contraste"
+      },
+      "dark": true,
+      "bg": "#000000",
+      "glow": "#000000",
+      "surface": "#0B0B0B",
+      "stroke": "#8A8A8A",
+      "text": "#FFFFFF",
+      "muted": "#D6D6D6",
+      "faint": "#ADADAD",
+      "accentA": "#FFD60A",
+      "accentB": "#FFD60A",
+      "onAccent": "#000000",
+      "success": "#5CFF8A",
+      "warning": "#FFD60A",
+      "danger": "#FF6B6B",
+      "info": "#6BD5FF"
+    }
+  ]
+}

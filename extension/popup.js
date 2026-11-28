@@ -3,6 +3,29 @@ const t = (k) => chrome.i18n.getMessage(k);
 document.querySelectorAll("[data-i18n]").forEach((e) => (e.textContent = t(e.dataset.i18n)));
 document.documentElement.lang = chrome.i18n.getUILanguage();
 
+// Thèmes : « auto » suit le système (sombre → nuit, clair → clair)
+const lang = (chrome.i18n.getUILanguage() || "en").slice(0, 2);
+const dark = matchMedia("(prefers-color-scheme: dark)");
+function applyTheme(id) {
+  const th = RAFALE_THEMES[id] || RAFALE_THEMES[dark.matches ? "nuit" : "clair"];
+  const s = document.documentElement.style;
+  for (const k of ["bg", "glow", "surface", "stroke", "text", "muted", "accentA", "accentB", "onAccent", "success", "danger", "info"])
+    s.setProperty(`--${k}`, th[k]);
+  s.colorScheme = th.dark ? "dark" : "light";
+}
+const sel = $("theme");
+sel.append(new Option(t("themeAuto"), "auto"));
+for (const [id, th] of Object.entries(RAFALE_THEMES)) sel.append(new Option(th.name[lang] || th.name.en, id));
+chrome.storage.local.get("theme").then(({ theme = "auto" }) => {
+  sel.value = theme;
+  applyTheme(theme);
+  dark.onchange = () => applyTheme(sel.value);
+});
+sel.onchange = () => {
+  applyTheme(sel.value);
+  chrome.storage.local.set({ theme: sel.value });
+};
+
 chrome.runtime.sendMessage({ type: "ping" }, (ok) => {
   $("status").textContent = ok ? t("connected") : t("notFound");
   $("status").className = "status " + (ok ? "ok" : "ko");

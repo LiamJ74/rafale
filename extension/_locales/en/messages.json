@@ -37,5 +37,11 @@
   },
   "failed": {
     "message": "Failed"
+  },
+  "theme": {
+    "message": "Theme"
+  },
+  "themeAuto": {
+    "message": "Automatic"
   }
 }
