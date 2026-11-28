@@ -263,3 +263,7 @@
 "Thème" = "Tema";
 "Automatique" = "Automático";
 "Suit le mode clair ou sombre du système" = "Sigue el modo claro u oscuro del sistema";
+
+"Demander avant de télécharger" = "Preguntar antes de descargar";
+"Désactivé : les liens capturés partent aussitôt, avec un simple avis pour annuler." = "Desactivado: los enlaces capturados empiezan al instante, con un aviso para cancelar.";
+"Téléchargement lancé" = "Descarga iniciada";

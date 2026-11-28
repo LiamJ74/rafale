@@ -7,6 +7,7 @@ enum ConfirmPanel {
     private static var open: [NSPanel] = []
 
     static func show(_ req: AddRequest) {
+        if !Store.shared.settings.askBeforeDownload { StartedToast.show(req); return }
         let panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 500, height: 228),
                             styleMask: [.titled, .closable, .fullSizeContentView],
                             backing: .buffered, defer: false)
@@ -133,5 +134,71 @@ struct ConfirmView: View {
         r.paused = paused
         Task { await store.add(r) }
         close()
+    }
+}
+
+/// Mode sans confirmation : le téléchargement part tout de suite, un avis discret permet de l'annuler.
+@MainActor
+enum StartedToast {
+    private static var open: [NSPanel] = []
+
+    static func show(_ req: AddRequest) {
+        var r = req
+        r.ask = nil
+        Task { await Store.shared.add(r) }
+        let name = r.filename.flatMap { $0.isEmpty ? nil : $0 }
+            ?? URL(string: r.url)?.lastPathComponent.removingPercentEncoding ?? r.url
+        let panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 360, height: 92),
+                            styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        panel.level = .floating
+        panel.isReleasedWhenClosed = false
+        panel.backgroundColor = .clear
+        panel.hasShadow = true
+        let close = { [weak panel] in
+            guard let panel else { return }
+            panel.orderOut(nil)
+            open.removeAll { $0 === panel }
+        }
+        panel.contentView = NSHostingView(rootView: StartedView(name: name, url: r.url, close: close).environmentObject(Store.shared))
+        if let screen = NSScreen.main?.visibleFrame {
+            let y = screen.maxY - 16 - CGFloat(open.count) * 104
+            panel.setFrameTopLeftPoint(NSPoint(x: screen.maxX - 360 - 16, y: y))
+        }
+        open.append(panel)
+        panel.orderFrontRegardless()      // sans voler le focus au navigateur
+        DispatchQueue.main.asyncAfter(deadline: .now() + 6) { close() }
+    }
+}
+
+struct StartedView: View {
+    @EnvironmentObject var store: Store
+    let name: String, url: String, close: () -> Void
+
+    var body: some View {
+        HStack(spacing: 12) {
+            IconTile(category: Category.of(name), size: 40)
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(spacing: 6) {
+                    Circle().fill(Theme.success).frame(width: 7, height: 7)
+                    Text("Téléchargement lancé").font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.success)
+                }
+                Text(name).font(.system(size: 13, weight: .bold)).lineLimit(1).truncationMode(.middle)
+            }
+            Spacer(minLength: 6)
+            Button("Annuler") {
+                Task {
+                    // le job le plus récent pour ce lien (ou ce nom, pour un .torrent ouvert depuis un fichier)
+                    if let j = store.jobs.last(where: { $0.url == url || $0.name == name }) { await store.remove(j, deleteFile: true) }
+                }
+                close()
+            }
+            .buttonStyle(SecondaryButtonStyle())
+        }
+        .padding(14)
+        .frame(width: 360)
+        .background(Backdrop())
+        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Theme.stroke))
+        .foregroundStyle(Theme.text)
     }
 }

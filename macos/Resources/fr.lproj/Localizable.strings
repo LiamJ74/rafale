@@ -263,3 +263,7 @@
 "Thème" = "Thème";
 "Automatique" = "Automatique";
 "Suit le mode clair ou sombre du système" = "Suit le mode clair ou sombre du système";
+
+"Demander avant de télécharger" = "Demander avant de télécharger";
+"Désactivé : les liens capturés partent aussitôt, avec un simple avis pour annuler." = "Désactivé : les liens capturés partent aussitôt, avec un simple avis pour annuler.";
+"Téléchargement lancé" = "Téléchargement lancé";

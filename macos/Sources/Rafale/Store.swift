@@ -24,6 +24,7 @@ struct AppSettings: Codable, Equatable {
     var defaultStorage = ""             // id d'un stockage « téléchargement direct », vide = dossier local
     var removeChoice = ""               // retirer un téléchargement : "" = demander, "keep" = garder le fichier, "delete"
     var theme = "auto"                  // "auto" (suit le système) ou id d'un thème de docs/themes.json
+    var askBeforeDownload = true        // false : les captures démarrent aussitôt, avec un simple avis « lancé »
 
     init() {}
     /// Champs absents des anciens settings.json → valeur par défaut (le Codable synthétisé échouerait).
@@ -39,7 +40,7 @@ struct AppSettings: Codable, Equatable {
         forceEncryption = v(.forceEncryption, z.forceEncryption); maxPeers = v(.maxPeers, z.maxPeers)
         uploadLimitKBs = v(.uploadLimitKBs, z.uploadLimitKBs); extraTrackers = v(.extraTrackers, z.extraTrackers)
         defaultStorage = v(.defaultStorage, z.defaultStorage); removeChoice = v(.removeChoice, z.removeChoice)
-        theme = v(.theme, z.theme)
+        theme = v(.theme, z.theme); askBeforeDownload = v(.askBeforeDownload, z.askBeforeDownload)
     }
 
     var limitArg: String { speedLimitKBs.map { "\($0)K" } ?? "0" }
@@ -195,7 +196,9 @@ final class Store: ObservableObject {
             return
         }
         if url.isFileURL, url.pathExtension.lowercased() == "torrent" {
-            Task { await addTorrentFile(url) }
+            // même confirmation que les autres captures (« Plus tard » / « Télécharger »)
+            ConfirmPanel.show(AddRequest(url: url.absoluteString, filename: url.deletingPathExtension().lastPathComponent,
+                                         kind: "torrent", ask: true))
             return
         }
         guard url.scheme == "rafale", url.host == "add",
@@ -214,6 +217,9 @@ final class Store: ObservableObject {
     func add(_ r: AddRequest) async {
         guard ready else { pending.append(r); return }
         let url = r.url.trimmingCharacters(in: .whitespacesAndNewlines)
+        if url.hasPrefix("file://"), let f = URL(string: url), f.pathExtension.lowercased() == "torrent" {
+            await addTorrentFile(f, dir: directDir(r) ?? r.dir, paused: r.paused == true); return
+        }
         guard url.hasPrefix("http://") || url.hasPrefix("https://") || url.hasPrefix("magnet:") else { return }
         // idempotence : même URL déjà en cours → on ignore
         if jobs.contains(where: { $0.url == url && ["active", "waiting", "paused"].contains($0.status) }) { return }
@@ -266,10 +272,12 @@ final class Store: ObservableObject {
         if let s = direct { Cloud.shared.upload(f, to: s, deleteLocal: true) } else { Cloud.shared.downloadFinished(f) }
     }
 
-    func addTorrentFile(_ file: URL) async {
+    func addTorrentFile(_ file: URL, dir: String? = nil, paused: Bool = false) async {
         guard ready, let data = try? Data(contentsOf: file) else { return }
+        var opts: [String: Any] = ["dir": dir ?? settings.defaultDir]
+        if paused { opts["pause"] = "true" }
         do {
-            try await aria.call("aria2.addTorrent", [data.base64EncodedString(), [], ["dir": settings.defaultDir]])
+            try await aria.call("aria2.addTorrent", [data.base64EncodedString(), [], opts])
         } catch { notify(String(localized: "Torrent illisible"), error.localizedDescription) }
         await poll()
     }

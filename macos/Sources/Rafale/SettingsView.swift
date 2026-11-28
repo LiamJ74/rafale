@@ -31,6 +31,11 @@ struct SettingsView: View {
                         .buttonStyle(SecondaryButtonStyle())
                     }
                     Divider().overlay(Theme.stroke)
+                    SettingRow("Demander avant de télécharger",
+                               "Désactivé : les liens capturés partent aussitôt, avec un simple avis pour annuler.") {
+                        Toggle("", isOn: $store.settings.askBeforeDownload).toggleStyle(.switch).tint(Theme.accent).labelsHidden()
+                    }
+                    Divider().overlay(Theme.stroke)
                     SettingRow("Téléchargements simultanés", "Les suivants attendent leur tour.") {
                         NumberStepper(value: $store.settings.maxConcurrent, range: 1...20)
                     }
