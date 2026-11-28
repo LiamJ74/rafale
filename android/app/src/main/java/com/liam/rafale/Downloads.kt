@@ -78,6 +78,24 @@ data class Settings(
 }
 
 /** Gestionnaire unique (process de l'app) : file d'attente, persistance, état observable. */
+/** Nom d'un Content-Disposition (filename*=UTF-8'' prioritaire). */
+fun filenameFrom(cd: String): String? {
+    Regex("filename\\*=UTF-8''([^;]+)", RegexOption.IGNORE_CASE).find(cd)?.let {
+        return java.net.URLDecoder.decode(it.groupValues[1], "UTF-8")
+    }
+    return Regex("filename=\"?([^\";]+)\"?", RegexOption.IGNORE_CASE).find(cd)?.groupValues?.get(1)
+}
+
+/** Nom d'après l'URL : paramètre response-content-disposition (GitHub, S3 signés…) sinon dernier segment. */
+fun nameFromUrl(url: String): String = runCatching {
+    Regex("[?&]response-content-disposition=([^&]+)", RegexOption.IGNORE_CASE).find(url)
+        ?.let { filenameFrom(java.net.URLDecoder.decode(it.groupValues[1], "UTF-8")) }
+        ?: urlSegment(url)
+}.getOrDefault("")
+
+fun urlSegment(url: String): String =
+    runCatching { java.net.URLDecoder.decode(url.substringBefore('?').substringAfterLast('/'), "UTF-8") }.getOrDefault("")
+
 object Downloads {
     /** Contexte de l'app (chaînes localisées hors Compose). */
     lateinit var app: Context
@@ -144,9 +162,7 @@ object Downloads {
             // idempotence : même URL déjà en cours
             if (tasks.any { it.url == clean && it.status in setOf(Status.QUEUED, Status.ACTIVE, Status.PAUSED) }) return null
         }
-        val guessed = name?.takeIf { it.isNotBlank() }
-            ?: runCatching { java.net.URLDecoder.decode(clean.substringBefore('?').substringAfterLast('/'), "UTF-8") }.getOrNull()
-            ?: ""
+        val guessed = name?.takeIf { it.isNotBlank() && it != urlSegment(clean) } ?: nameFromUrl(clean)
         val t = Task(UUID.randomUUID().toString(), clean, guessed.ifBlank { "download" }, dirFor(dest, dir),
             referrer, cookies, userAgent, connections ?: _settings.value.connections, dest = dest, folder = folder?.let(::cleanFolder))
         t.status = if (paused) Status.PAUSED else Status.QUEUED

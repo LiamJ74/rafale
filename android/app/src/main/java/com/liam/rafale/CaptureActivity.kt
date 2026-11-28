@@ -92,8 +92,8 @@ class CaptureActivity : ComponentActivity() {
             }
             else -> i.getStringExtra("url")
         } ?: return null
-        val name = i.getStringExtra("filename")?.takeIf { it.isNotBlank() }
-            ?: runCatching { java.net.URLDecoder.decode(url.substringBefore('?').substringAfterLast('/'), "UTF-8") }.getOrDefault("")
+        val name = i.getStringExtra("filename")?.takeIf { it.isNotBlank() && it != urlSegment(url) }
+            ?: nameFromUrl(url)
         // torrent : nom et taille lus dans le fichier
         if (url.endsWith(".torrent") && url.startsWith("/")) {
             val ti = runCatching { org.libtorrent4j.TorrentInfo(java.io.File(url)) }.getOrNull()

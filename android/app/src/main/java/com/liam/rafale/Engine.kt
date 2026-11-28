@@ -116,7 +116,7 @@ class Engine(private val task: Task, private val onChange: () -> Unit) {
             val totalFromRange = range?.substringAfter('/')?.toLongOrNull()
             task.resumable = c.responseCode == 206 && totalFromRange != null
             task.total = totalFromRange ?: c.contentLengthLong
-            c.getHeaderField("Content-Disposition")?.let(::filenameFrom)?.let { if (task.name.isBlank() || task.name == "download") task.name = it }
+            c.getHeaderField("Content-Disposition")?.let(::filenameFrom)?.let { if (task.name.isBlank() || task.name == "download" || task.name == urlSegment(task.url)) task.name = it }
         } finally { c.disconnect() }
         if (task.name.isBlank()) task.name = "download"
     }
@@ -265,13 +265,6 @@ class Engine(private val task: Task, private val onChange: () -> Unit) {
                 delay(2000L * attempt)
             }
         }
-    }
-
-    private fun filenameFrom(cd: String): String? {
-        Regex("filename\\*=UTF-8''([^;]+)", RegexOption.IGNORE_CASE).find(cd)?.let {
-            return URLDecoder.decode(it.groupValues[1], "UTF-8")
-        }
-        return Regex("filename=\"?([^\";]+)\"?", RegexOption.IGNORE_CASE).find(cd)?.groupValues?.get(1)
     }
 
     private fun uniqueFile(f: File): File {
