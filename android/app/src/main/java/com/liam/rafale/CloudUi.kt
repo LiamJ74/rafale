@@ -256,7 +256,7 @@ fun SendToSheet(item: Item, onDismiss: () -> Unit) {
 @Composable
 fun DestinationChips(dest: String?, onChange: (String?) -> Unit) {
     val storages by Cloud.storages.collectAsState()
-    val targets = storages.filter { it.mode == Mode.DIRECT }
+    val targets = storages   // tout stockage peut servir de destination directe
     if (targets.isEmpty()) return
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(stringResource(R.string.dest_title), fontSize = 13.sp, color = C.muted)

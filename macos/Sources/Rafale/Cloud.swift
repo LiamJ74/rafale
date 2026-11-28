@@ -667,7 +667,7 @@ final class Cloud: ObservableObject {
     /// Caches/Rafale/direct/<id du stockage> : le dossier encode la destination, ce qui survit à un redémarrage d'aria2.
     nonisolated static let directRoot: URL = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
         .appendingPathComponent("Rafale/direct")
-    var directTargets: [CloudStorage] { storages.filter(\.direct) }
+    var directTargets: [CloudStorage] { storages }   // tout stockage peut servir de destination directe
 
     func directDir(_ s: CloudStorage) -> String {
         let d = Self.directRoot.appendingPathComponent(s.id.uuidString)

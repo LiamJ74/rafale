@@ -159,7 +159,7 @@ object Cloud {
     val activeCount get() = synchronized(list) { list.count { it.state == UState.UPLOADING || it.state == UState.QUEUED } }
 
     fun storage(id: String?) = _storages.value.firstOrNull { it.id == id }
-    val directTargets get() = _storages.value.filter { it.mode == Mode.DIRECT }
+    val directTargets get() = _storages.value
 
     // MARK: stockages
 

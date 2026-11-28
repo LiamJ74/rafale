@@ -116,7 +116,7 @@ private fun CaptureCard(c: Capture, waiting: Int, onAll: (paused: Boolean, dest:
     var name by remember { mutableStateOf(c.name) }
     var dest by remember { mutableStateOf<String?>(null) }
     val storages by Cloud.storages.collectAsState()
-    val targets = storages.filter { it.mode == Mode.DIRECT }
+    val targets = storages   // tout stockage peut servir de destination directe
     var destMenu by remember { mutableStateOf(false) }
     val cat = Category.of(name)
     val ext = name.substringAfterLast('.', "").uppercase().take(5)
