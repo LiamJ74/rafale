@@ -91,5 +91,7 @@ chrome.tabs.onRemoved.addListener((tabId) => chrome.storage.session.remove(`s${t
 chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
   if (msg.type === "ping") native({ action: "ping" }).then(reply);
   else if (msg.type === "send") sendToRafale({ url: msg.url, referrer: msg.referrer, kind: "hls", filename: msg.filename }).then(reply);
+  // .torrent enregistré par la page (showSaveFilePicker) : on transmet son contenu
+  else if (msg.type === "torrentData") native({ torrentBase64: msg.data, filename: msg.filename, referrer: msg.referrer }).then(reply);
   return true;
 });

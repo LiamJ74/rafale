@@ -23,18 +23,37 @@ else { exit(1) }
 
 if obj["action"] as? String == "ping" { send(["ok": true]); exit(0) }
 
+/// Lance `open` et répond au navigateur selon son code de sortie.
+func openWithRafale(_ args: [String]) -> Never {
+    let p = Process()
+    p.executableURL = URL(fileURLWithPath: "/usr/bin/open")
+    p.arguments = ["-g", "-b", "com.LiamJ74.rafale"] + args
+    do {
+        try p.run()
+        p.waitUntilExit()
+        send(["ok": p.terminationStatus == 0])
+    } catch {
+        send(["ok": false, "error": "\(error)"])
+    }
+    exit(0)
+}
+
+// .torrent transmis par son contenu (page qui l'enregistre via showSaveFilePicker) :
+// écrit dans les caches puis ouvert avec Rafale, qui sait déjà ouvrir les fichiers .torrent.
+if let b64 = obj["torrentBase64"] as? String, let data = Data(base64Encoded: b64) {
+    let dir = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+        .appendingPathComponent("Rafale/incoming", isDirectory: true)
+    try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+    var name = ((obj["filename"] as? String) ?? "fichier.torrent").replacingOccurrences(of: "/", with: "_")
+    if !name.lowercased().hasSuffix(".torrent") { name += ".torrent" }
+    let file = dir.appendingPathComponent(name)
+    guard (try? data.write(to: file)) != nil else { send(["ok": false, "error": "écriture impossible"]); exit(0) }
+    openWithRafale([file.path])
+}
+
 let b64 = msg.base64EncodedString()
     .replacingOccurrences(of: "+", with: "-")
     .replacingOccurrences(of: "/", with: "_")
     .replacingOccurrences(of: "=", with: "")
 
-let p = Process()
-p.executableURL = URL(fileURLWithPath: "/usr/bin/open")
-p.arguments = ["-g", "-b", "com.LiamJ74.rafale", "rafale://add?d=\(b64)"]
-do {
-    try p.run()
-    p.waitUntilExit()
-    send(["ok": p.terminationStatus == 0])
-} catch {
-    send(["ok": false, "error": "\(error)"])
-}
+openWithRafale(["rafale://add?d=\(b64)"])
