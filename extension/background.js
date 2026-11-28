@@ -1,4 +1,4 @@
-const HOST = "com.liam.rafale";
+const HOST = "com.liamj74.rafale";
 
 chrome.runtime.onInstalled.addListener(() => {
   chrome.contextMenus.create({

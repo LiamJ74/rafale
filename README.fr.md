@@ -46,7 +46,7 @@
 ### Fonctionnement
 
 ```
-téléchargement ──► extension ──(native messaging : com.liam.rafale)──► app Rafale ──► télécharge le fichier
+téléchargement ──► extension ──(native messaging : com.liamj74.rafale)──► app Rafale ──► télécharge le fichier
 ```
 
 L'extension passe par le [native messaging](https://developer.chrome.com/docs/extensions/develop/concepts/native-messaging) du navigateur pour joindre l'app installée sur le même ordinateur, sans aucun serveur. Le détail de ce qui est transmis et de chaque permission est dans [PRIVACY.md](PRIVACY.md).

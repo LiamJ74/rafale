@@ -52,7 +52,7 @@
 ### How it works
 
 ```
-browser download ──► extension ──(native messaging: com.liam.rafale)──► Rafale app ──► downloads the file
+browser download ──► extension ──(native messaging: com.liamj74.rafale)──► Rafale app ──► downloads the file
 ```
 
 The extension uses the browser's [native messaging](https://developer.chrome.com/docs/extensions/develop/concepts/native-messaging) to reach the app installed on the same computer. There is no server in between. See [PRIVACY.md](PRIVACY.md) for exactly what is passed and why each permission is needed.
