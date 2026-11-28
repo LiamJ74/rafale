@@ -79,6 +79,7 @@ static class Theme
         r["Flow"] = Frozen(Paint(new LinearGradientBrush { StartPoint = new Point(0, 0.5), EndPoint = new Point(1, 0.5) }));
         var soft = new LinearGradientBrush(Alpha(Color("accentA"), 0.5), Alpha(Color("accentB"), 0.25), new Point(0, 0), new Point(1, 1));
         r["FlowSoft"] = Frozen(soft);
+        AppIcon = DrawIcon();
         foreach (Window w in Application.Current.Windows) TitleBar(w);
         Changed?.Invoke();
     }
@@ -168,6 +169,31 @@ static class Theme
 
     static T Frozen<T>(T b) where T : Freezable { b.Freeze(); return b; }
 
+    // MARK: icône
+
+    /// Icône des fenêtres / barre des tâches aux couleurs du thème (même dessin que AppIcon sur Mac).
+    public static ImageSource? AppIcon { get; private set; }
+
+    static ImageSource DrawIcon()
+    {
+        const int n = 256;   // grille Mac de 512 sans sa marge de 50 : 412 → 256
+        var v = new DrawingVisual();
+        using (var dc = v.RenderOpen())
+        {
+            dc.PushTransform(new ScaleTransform(n / 412.0, n / 412.0));
+            dc.PushTransform(new TranslateTransform(-50, -50));
+            var bg = new LinearGradientBrush(Color("accentA"), Color("accentB"), new Point(0, 0), new Point(1, 1));
+            dc.DrawRoundedRectangle(bg, null, new Rect(50, 50, 412, 412), 92, 92);
+            Pen P(double a) => new(new SolidColorBrush(Alpha(Color("onAccent"), a)), 46) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round, LineJoin = PenLineJoin.Round };
+            Geometry Chevron(double y) => Geometry.Parse($"M 160,{y} L 256,{y + 92} L 352,{y}");
+            dc.DrawGeometry(null, P(0.55), Chevron(164));
+            dc.DrawGeometry(null, P(1), Chevron(256));
+        }
+        var bmp = new System.Windows.Media.Imaging.RenderTargetBitmap(n, n, 96, 96, PixelFormats.Pbgra32);
+        bmp.Render(v);
+        return Frozen(bmp);
+    }
+
     // MARK: barre de titre
 
     [DllImport("dwmapi.dll")]
@@ -185,6 +211,7 @@ static class Theme
     static void TitleBar(Window w)
     {
         if (!captions.TryGetValue(w, out var token)) return;
+        w.Icon = AppIcon;
         var h = new WindowInteropHelper(w).Handle;
         if (h == IntPtr.Zero) return;
         Color cap = Color(token), txt = Color("text");

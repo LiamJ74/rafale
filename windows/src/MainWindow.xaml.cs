@@ -171,7 +171,6 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         Theme.TitleBar(this, "sidebar");
-        Icon = System.Windows.Media.Imaging.BitmapFrame.Create(new Uri("pack://application:,,,/Rafale.ico"));
         CommandBindings.Add(new CommandBinding(AddCommand, (_, _) => ShowAdd()));
         CommandBindings.Add(new CommandBinding(FindCommand, (_, _) => { Search.Focus(); Search.SelectAll(); }));
         Search.KeyDown += (_, e) => { if (e.Key == Key.Escape) { Search.Text = ""; List.Focus(); e.Handled = true; } };

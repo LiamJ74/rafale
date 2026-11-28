@@ -51,3 +51,8 @@
 "Apparence" = "Aparência";
 "Automatique" = "Automático";
 "Suit le thème de Windows : %@ en sombre, %@ en clair" = "Segue o tema do Windows: %@ no escuro, %@ no claro";
+
+/* Demander avant de télécharger / avis « lancé » */
+"Demander avant de télécharger" = "Perguntar antes de transferir";
+"Désactivé : les liens capturés partent aussitôt, avec un simple avis pour annuler." = "Desativado: as ligações capturadas começam logo, com um aviso para cancelar.";
+"Téléchargement lancé" = "Transferência iniciada";

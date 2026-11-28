@@ -93,6 +93,15 @@
                         </DockPanel>
                         <Border Style="{StaticResource Rule}"/>
                         <DockPanel>
+                            <CheckBox x:Name="AskOn" DockPanel.Dock="Right" Style="{StaticResource Switch}" Margin="16,0,0,0" VerticalAlignment="Center"
+                                      AutomationProperties.Name="{local:T 'Demander avant de télécharger'}"/>
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource RowTitle}" Text="{local:T 'Demander avant de télécharger'}"/>
+                                <TextBlock Style="{StaticResource RowSub}" Text="{local:T 'Désactivé : les liens capturés partent aussitôt, avec un simple avis pour annuler.'}"/>
+                            </StackPanel>
+                        </DockPanel>
+                        <Border Style="{StaticResource Rule}"/>
+                        <DockPanel>
                             <local:NumberStepper x:Name="Concurrent" DockPanel.Dock="Right" Min="1" Max="20" Margin="16,0,0,0" VerticalAlignment="Center"/>
                             <StackPanel>
                                 <TextBlock Style="{StaticResource RowTitle}" Text="{local:T 'Téléchargements simultanés'}"/>

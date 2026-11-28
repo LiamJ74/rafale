@@ -17,6 +17,7 @@ public sealed class AppSettings
     public bool Organize { get; set; }
     public string Theme { get; set; } = "auto";            // auto | id de docs/themes.json (absent = auto)
     public string RemoveMode { get; set; } = "ask";      // ask | keep | delete (« Ne plus demander » mémorise le choix)
+    public bool AskBeforeDownload { get; set; } = true;  // false : les captures partent aussitôt, avec un avis « lancé » (absent des anciens réglages = true)
 
     [JsonIgnore] public string LimitArg => SpeedLimitKBs is int k ? $"{k}K" : "0";
     public AppSettings Clone() => (AppSettings)MemberwiseClone();

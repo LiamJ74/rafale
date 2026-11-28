@@ -442,7 +442,7 @@ sealed class SshBackend(CloudStorage s, string secret) : ICloudBackend
         else
         {
             if (dir != "") { using var ssh = Open(new SshClient(Info())); ssh.RunCommand("mkdir -p " + Quote(dir)); }
-            using var c = Open(new ScpClient(Info()) { RemotePathTransformation = RemotePathTransformation.ShellQuote });
+            using var c = Open(new ScpClient(Info(), RemotePathTransformation.ShellQuote));
             using var reg = ct.Register(() => { try { c.Disconnect(); } catch { } });
             c.Uploading += (_, e) => progress(e.Uploaded);
             using var fs = File.OpenRead(file);

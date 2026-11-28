@@ -150,6 +150,21 @@ static class NativeHost
         if ((string?)obj?["action"] == "ping") { Send(stdout, """{"ok":true}"""); return 0; }
 
         var url = Store.EncodeRafaleUrl(msg);
+        // .torrent transmis par son contenu (page qui le fabrique, ex. tracker) : écrit dans un dossier
+        // temporaire puis ouvert comme un fichier .torrent double-cliqué.
+        if (obj?["torrentBase64"] is JsonValue tb && tb.TryGetValue<string>(out var b64))
+        {
+            try
+            {
+                var dir = Path.Combine(Path.GetTempPath(), "Rafale", "incoming");
+                Directory.CreateDirectory(dir);
+                var name = Store.SafeName((string?)obj["filename"] is { Length: > 0 } f ? f : "fichier.torrent");
+                if (!name.EndsWith(".torrent", StringComparison.OrdinalIgnoreCase)) name += ".torrent";
+                url = Path.Combine(dir, name);
+                File.WriteAllBytes(url, Convert.FromBase64String(b64));
+            }
+            catch { Send(stdout, """{"ok":false}"""); return 0; }
+        }
         // Instance déjà lancée : on lui passe le lien ; sinon on la démarre en arrière-plan avec ce lien.
         bool ok = Program.Forward([url]);
         if (!ok)

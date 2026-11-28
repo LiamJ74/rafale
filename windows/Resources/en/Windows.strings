@@ -51,3 +51,8 @@
 "Apparence" = "Appearance";
 "Automatique" = "Automatic";
 "Suit le thème de Windows : %@ en sombre, %@ en clair" = "Follows the Windows theme: %@ when dark, %@ when light";
+
+/* Demander avant de télécharger / avis « lancé » */
+"Demander avant de télécharger" = "Ask before downloading";
+"Désactivé : les liens capturés partent aussitôt, avec un simple avis pour annuler." = "Off: captured links start right away, with a short notice to cancel.";
+"Téléchargement lancé" = "Download started";

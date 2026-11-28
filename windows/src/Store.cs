@@ -94,9 +94,10 @@ sealed class Store
             ConfirmWindow.Show(new AddRequest { Url = arg, Filename = MagnetName(arg), Kind = "torrent", Ask = true });
             return;
         }
-        if (arg.EndsWith(".torrent", StringComparison.OrdinalIgnoreCase) && File.Exists(arg))
+        if (IsTorrentFile(arg))
         {
-            _ = AddTorrentFile(arg);
+            // même confirmation que les autres captures (« Plus tard » / « Télécharger »)
+            ConfirmWindow.Show(new AddRequest { Url = arg, Filename = Path.GetFileNameWithoutExtension(arg), Kind = "torrent", Ask = true });
             return;
         }
         var req = DecodeRafaleUrl(arg);
@@ -125,15 +126,19 @@ sealed class Store
     public static bool IsSupported(string url) =>
         url.StartsWith("http://") || url.StartsWith("https://") || url.StartsWith("magnet:");
 
-    public async Task Add(AddRequest r)
-    {
-        if (!ready) { pending.Add(r); return; }
-        var url = r.Url.Trim();
-        if (!IsSupported(url)) return;
-        // idempotence : même URL déjà en cours → on ignore
-        if (Jobs.Any(j => j.Url == url && j.Status is "active" or "waiting" or "paused")) return;
+    static bool IsTorrentFile(string p) => p.EndsWith(".torrent", StringComparison.OrdinalIgnoreCase) && File.Exists(p);
 
-        if (r.Kind == "hls" || url.Contains(".m3u8", StringComparison.OrdinalIgnoreCase)) { StartHLS(r, url); return; }
+    /// Renvoie l'id du job créé (null si ignoré, en attente d'aria2 ou en échec).
+    public async Task<string?> Add(AddRequest r)
+    {
+        if (!ready) { pending.Add(r); return null; }
+        var url = r.Url.Trim();
+        var torrentFile = IsTorrentFile(url);
+        if (!torrentFile && !IsSupported(url)) return null;
+        // idempotence : même URL déjà en cours → on ignore
+        if (Jobs.Any(j => j.Url == url && j.Status is "active" or "waiting" or "paused")) return null;
+
+        if (!torrentFile && (r.Kind == "hls" || url.Contains(".m3u8", StringComparison.OrdinalIgnoreCase))) return StartHLS(r, url);
 
         var headers = new List<string>();
         if (!string.IsNullOrEmpty(r.Cookies)) headers.Add($"Cookie: {r.Cookies}");
@@ -149,36 +154,30 @@ sealed class Store
             ["max-connection-per-server"] = $"{n}",
         };
         if (headers.Count > 0) opts["header"] = headers;
-        if (!string.IsNullOrEmpty(r.Filename) && !url.StartsWith("magnet:")) opts["out"] = SafeName(r.Filename);
+        if (!string.IsNullOrEmpty(r.Filename) && !url.StartsWith("magnet:") && !torrentFile) opts["out"] = SafeName(r.Filename);
         if (r.Paused == true) opts["pause"] = "true";
         if (r.Sha256?.Trim() is { Length: > 0 } h) opts["checksum"] = $"sha-256={h.ToLowerInvariant()}";
+        string? id = null;
         try
         {
-            if ((await aria.Call("aria2.addUri", new[] { url }, opts))?.GetValue<string>() is string gid)
+            var res = torrentFile
+                ? await aria.Call("aria2.addTorrent", Convert.ToBase64String(await File.ReadAllBytesAsync(url)), Array.Empty<string>(), opts)
+                : await aria.Call("aria2.addUri", new[] { url }, opts);
+            if (res?.GetValue<string>() is string gid)
             {
+                id = gid;
                 headersByGid[gid] = headers;
                 if (target != null) { direct[gid] = target.Id; SaveDirect(); }
             }
         }
-        catch (Exception e) { Notify(L10n.T("Ajout impossible"), e.Message); }
+        catch (Exception e) { Notify(L10n.T(torrentFile ? "Torrent illisible" : "Ajout impossible"), e.Message); }
         await Poll();
+        return id;
     }
 
     /// Les noms venant du navigateur peuvent contenir des caractères interdits sous Windows.
-    static string SafeName(string n) =>
+    public static string SafeName(string n) =>
         string.Concat(Path.GetFileName(n.Replace('/', '\\')).Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '_' : c));
-
-    public async Task AddTorrentFile(string file)
-    {
-        if (!ready) { await Task.Delay(500); if (!ready) return; }
-        try
-        {
-            var data = Convert.ToBase64String(await File.ReadAllBytesAsync(file));
-            await aria.Call("aria2.addTorrent", data, Array.Empty<string>(), new Dictionary<string, string> { ["dir"] = Settings.DefaultDir });
-        }
-        catch (Exception e) { Notify(L10n.T("Torrent illisible"), e.Message); }
-        await Poll();
-    }
 
     public static string? MagnetName(string m)
     {
@@ -406,9 +405,9 @@ sealed class Store
         }
     }
 
-    void StartHLS(AddRequest r, string url)
+    string? StartHLS(AddRequest r, string url)
     {
-        if (Ffmpeg is not string ffmpeg) { Notify(L10n.T("ffmpeg introuvable"), L10n.T("Place ffmpeg.exe à côté de Rafale.exe ou dans le PATH.")); return; }
+        if (Ffmpeg is not string ffmpeg) { Notify(L10n.T("ffmpeg introuvable"), L10n.T("Place ffmpeg.exe à côté de Rafale.exe ou dans le PATH.")); return null; }
         var dir = r.Dir ?? Settings.DefaultDir;
         var b = string.IsNullOrEmpty(r.Filename) ? $"video-{DateTimeOffset.Now.ToUnixTimeSeconds()}" : Path.GetFileNameWithoutExtension(SafeName(r.Filename));
         var outPath = UniquePath(Path.Combine(dir, b + ".mp4"));
@@ -434,8 +433,9 @@ sealed class Store
                 System.Windows.Application.Current.Dispatcher.Invoke(() => HlsEnded(id, p.ExitCode, msg));
             };
         }
-        catch (Exception e) { Notify("ffmpeg", e.Message); }
+        catch (Exception e) { Notify("ffmpeg", e.Message); return null; }
         _ = Poll();
+        return id;
     }
 
     Job RefreshHLS(string id)

@@ -26,6 +26,9 @@ public partial class SettingsWindow : Window
         Connections.Value = s.Connections;
         Concurrent.ValueChanged += v => store.UpdateSettings(x => x.MaxConcurrent = v);
         Connections.ValueChanged += v => store.UpdateSettings(x => x.Connections = v);
+        AskOn.IsChecked = s.AskBeforeDownload;
+        RoutedEventHandler ask = (_, _) => store.UpdateSettings(x => x.AskBeforeDownload = AskOn.IsChecked == true);
+        AskOn.Checked += ask; AskOn.Unchecked += ask;   // pas Click : suit aussi le clavier et l'accessibilité
         LimitOn.IsChecked = s.SpeedLimitKBs != null;
         OrganizeOn.IsChecked = s.Organize;
         foreach (var c in Categories.All.Where(c => c != Category.Other))

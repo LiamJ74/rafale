@@ -57,3 +57,8 @@
 "Apparence" = "Apparence";
 "Automatique" = "Automatique";
 "Suit le thème de Windows : %@ en sombre, %@ en clair" = "Suit le thème de Windows : %@ en sombre, %@ en clair";
+
+/* Demander avant de télécharger / avis « lancé » */
+"Demander avant de télécharger" = "Demander avant de télécharger";
+"Désactivé : les liens capturés partent aussitôt, avec un simple avis pour annuler." = "Désactivé : les liens capturés partent aussitôt, avec un simple avis pour annuler.";
+"Téléchargement lancé" = "Téléchargement lancé";
