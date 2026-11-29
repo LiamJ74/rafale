@@ -111,6 +111,25 @@
 
         <receiver android:name=".ActionReceiver" android:exported="false" />
 
+        <receiver android:name=".RafaleWidget" android:exported="false" android:label="Rafale">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_info" />
+        </receiver>
+
+        <service
+            android:name=".RafaleTile"
+            android:exported="true"
+            android:icon="@drawable/ic_tile"
+            android:label="Rafale"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+            <meta-data android:name="android.service.quicksettings.ACTIVE_TILE" android:value="false" />
+        </service>
+
         <service
             android:name=".DownloadService"
             android:exported="false"

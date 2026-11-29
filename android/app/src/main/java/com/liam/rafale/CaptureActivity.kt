@@ -42,6 +42,9 @@ import com.liam.rafale.ui.*
 /** Demande reçue du module Brave, d'un partage ou de « Ouvrir avec ». */
 data class Capture(val url: String, val name: String, val size: Long, val referrer: String?, val cookies: String?, val userAgent: String?)
 
+/** Règle par site qui s'applique à la capture (domaine du lien ou de la page d'origine). */
+fun ruleOf(c: Capture) = ruleFor(Downloads.settings.value.siteRules, c.url, c.name, c.referrer)
+
 class CaptureActivity : ComponentActivity() {
     /** File des liens reçus : on affiche le plus récent, les autres attendent derrière. */
     private val queue = mutableStateListOf<Capture>()
@@ -49,7 +52,7 @@ class CaptureActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val first = parse(intent) ?: run { finish(); return }
-        if (!Downloads.settings.value.askBeforeDownload) {
+        if (!Downloads.settings.value.askBeforeDownload || ruleOf(first)?.auto == true) {
             window.setDimAmount(0f)          // rien ne s'affiche : départ direct + notification
             startDirect(first); finish(); return
         }
@@ -71,13 +74,15 @@ class CaptureActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         val c = parse(intent) ?: return
-        if (!Downloads.settings.value.askBeforeDownload) { startDirect(c); if (queue.isEmpty()) finish(); return }
+        if (!Downloads.settings.value.askBeforeDownload || ruleOf(c)?.auto == true) { startDirect(c); if (queue.isEmpty()) finish(); return }
         if (queue.none { it.url == c.url }) queue.add(c)
     }
 
-    /** « Demander avant de télécharger » désactivé : on lance tout de suite (torrents compris). */
+    /** « Demander avant de télécharger » désactivé ou règle « sans demander » : on lance tout de suite (torrents compris), destination de la règle. */
     private fun startDirect(c: Capture) {
-        val id = Downloads.add(c.url, c.name, c.referrer, c.cookies, c.userAgent) ?: return   // déjà en cours
+        val r = ruleOf(c)
+        val id = Downloads.add(c.url, c.name, c.referrer, c.cookies, c.userAgent,
+            dest = r?.dest?.takeIf { Cloud.storage(it) != null }, dir = r?.dir, folder = r?.folder) ?: return   // déjà en cours
         Notifier.started(this, id, c.name.ifBlank { c.url })
     }
 
@@ -120,8 +125,9 @@ class CaptureActivity : ComponentActivity() {
 @Composable
 private fun CaptureCard(c: Capture, waiting: Int, onAll: (launch: (Capture) -> Unit) -> Unit, close: () -> Unit) {
     var name by remember { mutableStateOf(c.name) }
-    var dest by remember { mutableStateOf<String?>(null) }
-    var dir by remember { mutableStateOf<String?>(null) }      // dossier local choisi (null = dossier par défaut)
+    val rule = remember { ruleOf(c) }                         // règle par site : destination pré-remplie
+    var dest by remember { mutableStateOf(rule?.dest?.takeIf { Cloud.storage(it) != null }) }
+    var dir by remember { mutableStateOf(rule?.dir) }      // dossier local choisi (null = dossier par défaut)
     val pick = rememberFolderPicker { dir = it; dest = null }
     val storages by Cloud.storages.collectAsState()
     val targets = storages   // tout stockage peut servir de destination directe
@@ -133,7 +139,7 @@ private fun CaptureCard(c: Capture, waiting: Int, onAll: (launch: (Capture) -> U
     val settings by Downloads.settings.collectAsState()
 
     val target = targets.firstOrNull { it.id == dest }
-    var folder by remember(dest) { mutableStateOf(target?.folder ?: "") }
+    var folder by remember(dest) { mutableStateOf(rule?.takeIf { it.dest == dest }?.folder ?: target?.folder ?: "") }
     // dossier distant : transmis seulement s'il diffère de celui du stockage
     val folderArg = target?.let { cleanFolder(folder).takeIf { f -> f != cleanFolder(it.folder) } }
     fun addOne(x: Capture, xName: String, paused: Boolean) =
@@ -145,14 +151,16 @@ private fun CaptureCard(c: Capture, waiting: Int, onAll: (launch: (Capture) -> U
     }
     val defaultLabel = settings.downloadDir.takeIf { it.isNotBlank() }?.let(::shortPath) ?: stringResource(R.string.downloads_folder)
 
-    // clic hors de la carte = annuler
-    Box(Modifier.fillMaxSize().clickable(MutableInteractionSource(), null, onClick = close).imePadding(),
+    // clic hors de la carte = annuler (sources d'interaction mémorisées : sinon chaque recomposition recrée les deux nœuds cliquables)
+    val outside = remember { MutableInteractionSource() }
+    val absorb = remember { MutableInteractionSource() }
+    Box(Modifier.fillMaxSize().clickable(outside, null, onClick = close).imePadding(),
         contentAlignment = Alignment.Center) {
         Column(
             Modifier.padding(20.dp).widthIn(max = 520.dp).fillMaxWidth()
                 .clip(RoundedCornerShape(22.dp)).backdrop()
                 .border(1.dp, C.stroke, RoundedCornerShape(22.dp))
-                .clickable(MutableInteractionSource(), null) {}   // absorbe les clics
+                .clickable(absorb, null) {}   // absorbe les clics
         ) {
             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {

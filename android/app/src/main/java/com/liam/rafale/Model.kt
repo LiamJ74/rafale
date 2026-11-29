@@ -49,6 +49,7 @@ class Task(
     // téléchargement direct par morceaux : clé distante (null = copie complète) et état de l'envoi
     @Volatile var directKey: String? = null
     val directResume = Resume()
+    @Volatile var sha256: String? = null    // calculé à la fin (réglage) ou à la demande
 
     val done: Long get() = if (isTorrent) torrentDone else synchronized(segments) {
         if (segments.isEmpty()) 0 else segments.sumOf { it.pos - it.start }
@@ -67,6 +68,7 @@ class Task(
         .put("segments", JSONArray().apply { synchronized(segments) { segments.forEach { put(it.toJson()) } } })
         .put("directKey", directKey).put("dUploadId", directResume.uploadId).put("dEtags", JSONArray(directResume.etags.toList()))
         .put("dStarted", directResume.started).put("dOffset", directResume.offset).put("dMethod", directResume.method)
+        .put("sha256", sha256).put("dFileId", directResume.fileId)
 
     companion object {
         fun from(o: JSONObject) = Task(
@@ -95,6 +97,8 @@ class Task(
             directResume.started = o.optBoolean("dStarted")
             directResume.offset = o.optLong("dOffset")
             directResume.method = o.optString("dMethod").ifEmpty { null }
+            sha256 = o.optString("sha256").ifEmpty { null }
+            directResume.fileId = o.optString("dFileId").ifEmpty { null }
         }
     }
 }

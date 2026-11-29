@@ -2,7 +2,13 @@ package com.liam.rafale
 
 import android.content.Context
 import android.content.Intent
+import android.content.BroadcastReceiver
+import android.content.IntentFilter
 import android.media.MediaScannerConnection
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
+import android.os.BatteryManager
 import android.os.Environment
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -21,7 +27,7 @@ data class Item(
     val connections: Int, val error: String?, val resumable: Boolean, val date: Long,
     val isTorrent: Boolean = false, val seeds: Int = 0, val stalled: Boolean = false,
     val upSpeed: Long = 0, val uploaded: Long = 0, val sequential: Boolean = false,
-    val dest: String? = null,
+    val dest: String? = null, val sha256: String? = null,
     val chunk: Int = 0, val chunks: Int = 0,   // envoi direct par morceaux : morceau en cours / nombre (0 = copie complète)
 ) {
     val ratio get() = if (total > 0) uploaded.toFloat() / total else 0f
@@ -57,6 +63,17 @@ data class Settings(
     // dossier local par défaut ("" = Téléchargements/Rafale) et 3 derniers dossiers choisis
     val downloadDir: String = "",
     val recentDirs: List<String> = emptyList(),
+    // réseau et batterie : pause automatique (reprise seule) sur réseau facturé / sous [batteryMin] % hors charge (0 = jamais)
+    val wifiOnly: Boolean = false,
+    val batteryMin: Int = 0,
+    // planificateur : plages horaires avec leur limite ; hors plage, speedLimitKBs
+    val slots: List<Slot> = emptyList(),
+    val offPeakOnly: Boolean = false,
+    // fin d'un téléchargement local : SHA-256, extraction des archives
+    val hashOnDone: Boolean = true,
+    val autoExtract: Boolean = false,
+    val extractDelete: Boolean = false,
+    val siteRules: List<SiteRule> = emptyList(),
 ) {
     fun toJson() = JSONObject().put("maxConcurrent", maxConcurrent).put("connections", connections)
         .put("speedLimitKBs", speedLimitKBs).put("organize", organize)
@@ -65,6 +82,9 @@ data class Settings(
         .put("maxPeers", maxPeers).put("extraTrackers", extraTrackers).put("sequentialDefault", sequentialDefault)
         .put("deleteAsk", deleteAsk).put("deleteFiles", deleteFiles).put("theme", theme)
         .put("askBeforeDownload", askBeforeDownload).put("downloadDir", downloadDir).put("recentDirs", JSONArray(recentDirs))
+        .put("wifiOnly", wifiOnly).put("batteryMin", batteryMin).put("slots", slots.jsonArray { it.toJson() })
+        .put("offPeakOnly", offPeakOnly).put("hashOnDone", hashOnDone).put("autoExtract", autoExtract)
+        .put("extractDelete", extractDelete).put("siteRules", siteRules.jsonArray { it.toJson() })
     companion object {
         fun from(o: JSONObject) = Settings(o.optInt("maxConcurrent", 3), o.optInt("connections", 8),
             o.optInt("speedLimitKBs", 0), o.optBoolean("organize", false),
@@ -73,7 +93,10 @@ data class Settings(
             o.optInt("encryption", 1), o.optInt("maxPeers", 200), o.optBoolean("extraTrackers", true),
             o.optBoolean("sequentialDefault", false), o.optBoolean("deleteAsk", true), o.optBoolean("deleteFiles", false),
             o.optString("theme", "auto"), o.optBoolean("askBeforeDownload", true), o.optString("downloadDir"),
-            o.optJSONArray("recentDirs")?.let { a -> (0 until a.length()).map { a.getString(it) } } ?: emptyList())
+            o.optJSONArray("recentDirs")?.let { a -> (0 until a.length()).map { a.getString(it) } } ?: emptyList(),
+            o.optBoolean("wifiOnly"), o.optInt("batteryMin"), o.optJSONArray("slots").objects(Slot::from),
+            o.optBoolean("offPeakOnly"), o.optBoolean("hashOnDone", true), o.optBoolean("autoExtract"),
+            o.optBoolean("extractDelete"), o.optJSONArray("siteRules").objects(SiteRule::from))
     }
 }
 
@@ -128,17 +151,21 @@ object Downloads {
         if (::app.isInitialized) return
         app = context.applicationContext
         runCatching { _settings.value = Settings.from(JSONObject(settingsFile.readText())) }
-        RateLimiter.bytesPerSec = _settings.value.speedLimitKBs * 1024L
         runCatching {
             val a = JSONArray(stateFile.readText())
             for (i in 0 until a.length()) tasks.add(Task.from(a.getJSONObject(i)))
         }
         loadHistory()
         Cloud.init(app)
+        watch()
+        applyRules()
         publish()
         scope.launch {
+            var minute = minuteNow()
             while (isActive) {
                 delay(1000)
+                // planificateur : changement de plage à la minute près
+                if (minuteNow() != minute) { minute = minuteNow(); applyRules() }
                 val total = synchronized(tasks) { tasks.sumOf { it.speed } }
                 _speedHistory.value = (_speedHistory.value + total).takeLast(60)
                 publish()
@@ -167,10 +194,25 @@ object Downloads {
             referrer, cookies, userAgent, connections ?: _settings.value.connections, dest = dest, folder = folder?.let(::cleanFolder))
         t.status = if (paused) Status.PAUSED else Status.QUEUED
         synchronized(tasks) { tasks.add(0, t) }
+        if (bulk) return t.id
         ensureService()
         schedule()
         return t.id
     }
+
+    @Volatile private var bulk = false
+
+    /** Ajout en masse : une seule mise à jour de la file à la fin. */
+    fun addMany(urls: List<String>, paused: Boolean, dest: String?) {
+        synchronized(this) {
+            bulk = true
+            try { urls.forEach { add(it, null, paused = paused, dest = dest) } } finally { bulk = false }
+        }
+        ensureService(); schedule()
+    }
+
+    /** Tuile / widget : tout mettre en pause s'il y a quelque chose en cours, sinon tout reprendre. */
+    fun toggleAll() = if (synchronized(tasks) { tasks.any { it.status == Status.ACTIVE || it.status == Status.QUEUED } }) pauseAll() else resumeAll()
 
     /** Lien magnet ou chemin d'un fichier .torrent local. */
     fun addTorrent(source: String, name: String? = null, paused: Boolean = false, dest: String? = null,
@@ -248,18 +290,76 @@ object Downloads {
 
     fun updateSettings(s: Settings) {
         _settings.value = s
-        TorrentEngine.apply(s)
-        RateLimiter.bytesPerSec = s.speedLimitKBs * 1024L
         runCatching { settingsFile.writeText(s.toJson().toString()) }
+        lastLimit = -1
+        applyRules()
+    }
+
+    // MARK: règles (réseau, batterie, horaires)
+
+    @Volatile private var metered = false
+    @Volatile private var battery = 100
+    @Volatile private var charging = true
+    @Volatile private var lastLimit = -1
+    private val _hold = MutableStateFlow<Int?>(null)
+    /** Raison (R.string) pour laquelle la file attend, null = rien ne la retient. */
+    val hold: StateFlow<Int?> = _hold
+
+    /** Réseau facturé à l'usage et batterie : suivis sans réveil (rappels du système). */
+    private fun watch() {
+        runCatching {
+            app.getSystemService(ConnectivityManager::class.java).registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
+                override fun onCapabilitiesChanged(n: Network, c: NetworkCapabilities) {
+                    val m = !c.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED) &&
+                        !c.hasCapability(NetworkCapabilities.NET_CAPABILITY_TEMPORARILY_NOT_METERED)
+                    if (m != metered) { metered = m; applyRules() }
+                }
+            })
+        }
+        app.registerReceiver(object : BroadcastReceiver() {
+            override fun onReceive(c: Context, i: Intent) {
+                val pct = i.getIntExtra(BatteryManager.EXTRA_LEVEL, 100) * 100 / i.getIntExtra(BatteryManager.EXTRA_SCALE, 100).coerceAtLeast(1)
+                val plugged = i.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0
+                if (pct != battery || plugged != charging) { battery = pct; charging = plugged; applyRules() }
+            }
+        }, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+    }
+
+    /** Ce qui arrête tout (téléchargements en cours compris), sinon null. */
+    private fun stopReason(s: Settings) = when {
+        s.wifiOnly && metered -> R.string.hold_metered
+        s.batteryMin > 0 && !charging && battery <= s.batteryMin -> R.string.hold_battery
+        else -> null
+    }
+
+    private fun effective() = _settings.value.let { it.copy(speedLimitKBs = limitAt(it, minuteNow())) }
+
+    /** Limite de la plage en cours ; réseau / batterie : les téléchargements actifs repassent en file (pas en pause : ils reprendront seuls). */
+    private fun applyRules() {
+        val s = effective()
+        if (s.speedLimitKBs != lastLimit) {
+            lastLimit = s.speedLimitKBs
+            RateLimiter.bytesPerSec = s.speedLimitKBs * 1024L
+            TorrentEngine.apply(s)
+        }
+        val stop = stopReason(s)
+        if (stop != null) synchronized(tasks) { tasks.filter { it.status == Status.ACTIVE } }.forEach { t ->
+            t.status = Status.QUEUED; t.speed = 0     // avant l'annulation : runTask ne la transforme pas en pause
+            jobs.remove(t.id)?.cancel()
+        }
         schedule()
     }
+
+    private fun startHold(s: Settings) = stopReason(s) ?: if (!mayStart(s, minuteNow())) R.string.hold_offpeak else null
 
     // MARK: file d'attente
 
     @Synchronized
     private fun schedule() {
         val max = _settings.value.maxConcurrent
-        synchronized(tasks) {
+        val held = startHold(_settings.value)
+        _hold.value = held
+        if (held == null) synchronized(tasks) {
             // les torrents en partage n'occupent pas de place dans la file
             var running = jobs.keys.count { id -> tasks.firstOrNull { it.id == id }?.status != Status.SEEDING }
             for (t in tasks.reversed()) {          // plus ancien d'abord
@@ -276,7 +376,7 @@ object Downloads {
         try {
             // destination stockage : on envoie une fois le partage du torrent terminé (le fichier local est ensuite effacé)
             if (t.isTorrent) {
-                TorrentEngine.run(t, _settings.value, { publish() }, { if (t.dest == null) finished(t) })
+                TorrentEngine.run(t, effective(), { publish() }, { if (t.dest == null) finished(t) })
                 if (t.dest != null) finished(t)
             } else { Engine(t) { publish() }.run(); finished(t) }
             // un .torrent téléchargé depuis le navigateur : on lance le torrent qu'il décrit
@@ -305,7 +405,40 @@ object Downloads {
         val done = if (_settings.value.organize) organize(t) else t
         MediaScannerConnection.scanFile(app, arrayOf(done.path), null, null)
         Notifier.done(app, done)
-        Cloud.downloadFinished(done.path, done.name)
+        posting.incrementAndGet()
+        scope.launch(Dispatchers.IO) { try { post(done.id) } finally { posting.decrementAndGet() } }
+    }
+
+    private val posting = java.util.concurrent.atomic.AtomicInteger()
+
+    /** Après un téléchargement local : SHA-256, extraction, puis envoi automatique vers les stockages. Hors du job (la file continue). */
+    private fun post(id: String) {
+        val s = _settings.value
+        val t = find(id) ?: return
+        val f = File(t.path)
+        if (s.hashOnDone && !t.isTorrent && f.isFile) runCatching { t.sha256 = digest(f) }.onSuccess { publish(); save() }
+        if (s.autoExtract && f.isFile && Extract.isArchive(f.name)) {
+            if (Extract.multipart(f)) Notifier.extracted(app, t.name, app.getString(R.string.extract_err_multipart))
+            else try {
+                val out = Extract.run(f)
+                if (s.extractDelete && f.delete()) t.name = out.name     // la ligne pointe vers le dossier extrait
+                MediaScannerConnection.scanFile(app, out.walkTopDown().filter { it.isFile }.map { it.path }.take(500).toList().toTypedArray(), null, null)
+                Notifier.extracted(app, out.name, null, out.path)
+            } catch (e: ExtractException) {
+                Notifier.extracted(app, t.name, app.getString(e.res, e.arg ?: ""))
+            } catch (e: Exception) {
+                Notifier.extracted(app, t.name, human(e))
+            }
+            publish(); save()
+        }
+        Cloud.downloadFinished(t.path, t.name)
+    }
+
+    /** SHA-256 calculé à la demande (menu), mémorisé. */
+    fun hashOf(id: String, progress: (Long) -> Unit = {}): String? {
+        val t = find(id) ?: return null
+        t.sha256?.let { return it }
+        return runCatching { digest(File(t.path), progress = progress) }.getOrNull()?.also { t.sha256 = it; publish(); save() }
     }
 
     /** Range le fichier par type ; renvoie la tâche à jour (le chemin change). */
@@ -375,12 +508,13 @@ object Downloads {
                     it.isTorrent, it.seeds,
                     // aucun octet reçu depuis 5 s alors que le téléchargement tourne
                     it.status == Status.ACTIVE && System.currentTimeMillis() - it.lastByteAt > 5000,
-                    it.upSpeed, it.uploaded, it.sequential, it.dest,
+                    it.upSpeed, it.uploaded, it.sequential, it.dest, it.sha256,
                     if (it.directKey != null) minOf(chunkCount(it.total), chunkAt(it.directResume.offset, it.total).first) else 0,
                     if (it.directKey != null) chunkCount(it.total) else 0)
             }
         }
         Notifier.progress(app, _items.value)
+        Widgets.update(app, _items.value)
     }
 
     @Synchronized
@@ -396,7 +530,7 @@ object Downloads {
     /** Relance la file (à l'ouverture de l'app, après un redémarrage du téléphone). */
     fun kick() { if (hasWork) { ensureService(); schedule() } }
 
-    val hasWork get() = Cloud.hasWork ||
+    val hasWork get() = Cloud.hasWork || posting.get() > 0 ||
         synchronized(tasks) { tasks.any { it.status == Status.ACTIVE || it.status == Status.QUEUED || it.status == Status.SEEDING } }
 
     fun setSequential(id: String, on: Boolean) { find(id)?.let { it.sequential = on; TorrentEngine.refreshFlags(it) }; publish() }

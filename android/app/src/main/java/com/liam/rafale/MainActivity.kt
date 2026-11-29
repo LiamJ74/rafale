@@ -501,10 +501,15 @@ private fun SpeedCard(items: List<Item>, history: List<Long>, settings: Settings
         }
         Sparkline(history, Modifier.fillMaxWidth().height(44.dp))
         Spacer(Modifier.height(8.dp))
+        val hold by Downloads.hold.collectAsState()
+        hold?.takeIf { items.any { it.status == Status.QUEUED } }?.let {
+            Text(stringResource(it), color = C.warning, fontSize = 12.sp, modifier = Modifier.padding(bottom = 4.dp))
+        }
         Row {
             Icon(Icons.Rounded.Speed, null, tint = C.muted, modifier = Modifier.size(14.dp))
             Spacer(Modifier.width(6.dp))
-            Text(if (settings.speedLimitKBs > 0) stringResource(R.string.speed_limited, fmtSpeed(settings.speedLimitKBs * 1024L)) else stringResource(R.string.speed_unlimited),
+            val limit = limitAt(settings, minuteNow())
+            Text(if (limit > 0) stringResource(R.string.speed_limited, fmtSpeed(limit * 1024L)) else stringResource(R.string.speed_unlimited),
                 color = C.muted, fontSize = 12.sp)
             Spacer(Modifier.weight(1f))
             Text(pluralStringResource(R.plurals.connections, settings.connections, settings.connections), color = C.faint, fontSize = 12.sp)
@@ -530,6 +535,8 @@ private fun TaskRow(item: Item) {
     var menu by remember { mutableStateOf(false) }
     var filesFor by remember { mutableStateOf<Item?>(null) }
     var sendTo by remember { mutableStateOf(false) }
+    var sums by remember { mutableStateOf(false) }
+    if (sums) SumDialog(item) { sums = false }
     filesFor?.let { FilesSheet(it) { filesFor = null } }
     if (sendTo) SendToSheet(item) { sendTo = false }
     // téléchargement « directement dans le stockage » : la ligne pointe vers le fichier distant
@@ -630,7 +637,7 @@ private fun TaskRow(item: Item) {
                         { menu = false; Downloads.setSequential(item.id, !item.sequential) })
                 }
                 if (item.status == Status.DONE && !item.isTorrent && item.dest == null) DropdownMenuItem({ Text(stringResource(R.string.menu_sha256)) }, {
-                    menu = false; sha256Dialog(ctx, item)
+                    menu = false; sums = true
                 })
                 DropdownMenuItem({ Text(stringResource(R.string.menu_copy_link)) }, {
                     menu = false
@@ -709,27 +716,6 @@ private fun FilesSheet(item: Item, onDismiss: () -> Unit) {
     }
 }
 
-private fun sha256Dialog(ctx: android.content.Context, item: Item) {
-    android.widget.Toast.makeText(ctx, ctx.getString(R.string.sha_computing), android.widget.Toast.LENGTH_SHORT).show()
-    kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
-        val hash = runCatching {
-            val md = java.security.MessageDigest.getInstance("SHA-256")
-            File(item.path).inputStream().use { inp ->
-                val buf = ByteArray(1 shl 20)
-                while (true) { val n = inp.read(buf); if (n < 0) break; md.update(buf, 0, n) }
-            }
-            md.digest().joinToString("") { "%02x".format(it) }
-        }.getOrNull()
-        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
-            if (hash == null) { android.widget.Toast.makeText(ctx, ctx.getString(R.string.file_not_found), android.widget.Toast.LENGTH_SHORT).show(); return@withContext }
-            ctx.getSystemService(android.content.ClipboardManager::class.java)
-                .setPrimaryClip(android.content.ClipData.newPlainText("SHA-256", hash))
-            android.app.AlertDialog.Builder(ctx).setTitle("SHA-256").setMessage(hash + "\n\n" + ctx.getString(R.string.sha_copied))
-                .setPositiveButton(android.R.string.ok, null).show()
-        }
-    }
-}
-
 private fun uriFor(ctx: android.content.Context, item: Item) =
     FileProvider.getUriForFile(ctx, "${ctx.packageName}.files", File(item.path))
 
@@ -774,22 +760,26 @@ private fun AddSheet(onDismiss: () -> Unit) {
             ?.getItemAt(0)?.text?.toString().orEmpty()
         mutableStateOf(if (clip.startsWith("http")) clip else "")
     }
-    val urls = text.lines().map { it.trim() }.filter { it.startsWith("http://") || it.startsWith("https://") }
+    val expanded = remember(text) { expandLinks(text) }
+    val urls = expanded.orEmpty()
     var dest by remember { mutableStateOf<String?>(null) }
     ModalBottomSheet(onDismiss, containerColor = C.sheet) {
         Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Text(stringResource(R.string.add_links_title), fontSize = 18.sp, fontWeight = FontWeight.Bold)
-            OutlinedTextField(text, { text = it }, Modifier.fillMaxWidth().heightIn(min = 110.dp),
+            OutlinedTextField(text, { text = it }, Modifier.fillMaxWidth().heightIn(min = 110.dp, max = 260.dp),
                 placeholder = { Text(stringResource(R.string.add_links_placeholder)) }, shape = RoundedCornerShape(12.dp))
-            Text(if (urls.isEmpty()) stringResource(R.string.add_links_none) else pluralStringResource(R.plurals.links_ready, urls.size, urls.size),
-                color = if (urls.isEmpty()) C.faint else C.success, fontSize = 13.sp)
+            Text(when {
+                expanded == null -> stringResource(R.string.links_too_many, BULK_MAX)
+                urls.isEmpty() -> stringResource(R.string.add_links_none)
+                else -> pluralStringResource(R.plurals.links_ready, urls.size, urls.size)
+            }, color = if (expanded == null) C.danger else if (urls.isEmpty()) C.faint else C.success, fontSize = 13.sp)
             DestinationChips(dest) { dest = it }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 SecondaryButton(stringResource(R.string.action_later), modifier = Modifier.weight(1f)) {
-                    urls.forEach { Downloads.add(it, null, paused = true, dest = dest) }; onDismiss()
+                    Downloads.addMany(urls, paused = true, dest = dest); onDismiss()
                 }
                 PrimaryButton(stringResource(R.string.action_download), Icons.Rounded.Download, Modifier.weight(1f), enabled = urls.isNotEmpty()) {
-                    urls.forEach { Downloads.add(it, null, dest = dest) }; onDismiss()
+                    Downloads.addMany(urls, paused = false, dest = dest); onDismiss()
                 }
             }
         }
@@ -851,6 +841,8 @@ private fun SettingsSheet(s: Settings, onDismiss: () -> Unit) {
                 Chip(stringResource(R.string.remove_keep_file), !s.deleteFiles) { Downloads.updateSettings(s.copy(deleteFiles = false)) }
                 Chip(stringResource(R.string.menu_delete_file), s.deleteFiles) { Downloads.updateSettings(s.copy(deleteFiles = true)) }
             }
+
+            ExtraSettings(s)
 
             HorizontalDivider(color = C.stroke)
             Text(stringResource(R.string.set_torrents), fontSize = 16.sp, fontWeight = FontWeight.Bold)
@@ -1016,7 +1008,7 @@ private fun ModeCard() {
 }
 
 @Composable
-private fun Stepper(label: String, value: Int, range: IntRange, onChange: (Int) -> Unit) {
+internal fun Stepper(label: String, value: Int, range: IntRange, onChange: (Int) -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(label, fontSize = 14.sp, modifier = Modifier.weight(1f))
         Row(Modifier.clip(CircleShape).background(C.well).border(1.dp, C.stroke, CircleShape).padding(4.dp),

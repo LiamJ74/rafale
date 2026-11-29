@@ -72,7 +72,9 @@ object Notifier {
         val nm = c.getSystemService(NotificationManager::class.java)
         if (DownloadService.running) nm.notify(ID_PROGRESS, progressNotification(c, items))
 
+        // ajout en masse : des milliers en file, Android n'en garde de toute façon qu'une cinquantaine
         val live = items.filter { it.status == Status.ACTIVE || it.status == Status.PAUSED || it.status == Status.QUEUED }
+            .sortedBy { it.status != Status.ACTIVE }.take(20)
         for (i in live) {
             val pct = (i.progress * 100).toInt()
             val text = when (i.status) {
@@ -185,6 +187,16 @@ object Notifier {
         c.getSystemService(NotificationManager::class.java).notify(t.id.hashCode(), b.build())
     }
 
+    /** Extraction automatique : réussie ([error] null) ou impossible. */
+    fun extracted(c: Context, name: String, error: String?, path: String = "") {
+        c.getSystemService(NotificationManager::class.java).notify(("x$name").hashCode(),
+            Notification.Builder(c, CH_DONE).setColor(accent(c))
+                .setSmallIcon(if (error == null) android.R.drawable.stat_sys_download_done else android.R.drawable.stat_notify_error)
+                .setContentTitle(c.getString(if (error == null) R.string.notif_extracted else R.string.notif_extract_failed, name))
+                .setContentText(error ?: shortPath(path))
+                .setAutoCancel(true).setContentIntent(openApp(c)).build())
+    }
+
     fun startedId(id: String) = ("st$id").hashCode()
 
     /** « Téléchargement lancé » + Annuler (supprime le job et le fichier partiel), comme le StartedToast du Mac. */
@@ -213,9 +225,11 @@ class ActionReceiver : BroadcastReceiver() {
         const val CANCEL = "com.liam.rafale.CANCEL"
         const val UPLOAD_RETRY = "com.liam.rafale.UPLOAD_RETRY"
         const val ABORT = "com.liam.rafale.ABORT"
+        const val TOGGLE = "com.liam.rafale.TOGGLE"
     }
     override fun onReceive(c: Context, i: Intent) {
         Downloads.init(c)
+        if (i.action == TOGGLE) { Downloads.toggleAll(); return }
         val id = i.getStringExtra("id") ?: return
         when (i.action) {
             PAUSE -> Downloads.pause(id)

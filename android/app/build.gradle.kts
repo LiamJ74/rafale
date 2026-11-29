@@ -12,8 +12,8 @@ android {
         applicationId = "com.LiamJ74.rafale"
         minSdk = 31
         targetSdk = 35
-        versionCode = 11
-        versionName = "0.6.5"
+        versionCode = 12
+        versionName = "0.7.0"
     }
 
     buildTypes {
@@ -64,6 +64,10 @@ dependencies {
     // stockages cloud : FTP/FTPS et SFTP/SCP
     implementation("commons-net:commons-net:3.11.1")
     implementation("com.github.mwiede:jsch:0.2.20")
+    // extraction automatique : 7z (+ LZMA via xz) et RAR 4 (RAR5 non géré par junrar)
+    implementation("org.apache.commons:commons-compress:1.27.1")
+    implementation("org.tukaani:xz:1.10")
+    implementation("com.github.junrar:junrar:7.5.5")
 
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")

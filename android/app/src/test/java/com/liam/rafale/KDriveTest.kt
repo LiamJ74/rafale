@@ -32,7 +32,7 @@ class KDriveTest {
 
     private fun id(p: String) = ids.getOrPut(p) { ids.size + 1L }
     private fun mkdirs(p: String) { var c = ""; for (n in p.split('/').filter { it.isNotEmpty() }) { c = if (c.isEmpty()) n else "$c/$n"; dirs += c; id(c) } }
-    private fun put(dir: String, name: String, b: ByteArray) { mkdirs(dir); val p = if (dir.isEmpty()) name else "$dir/$name"; files[p] = b; id(p) }
+    private fun put(dir: String, name: String, b: ByteArray): Long { mkdirs(dir); val p = if (dir.isEmpty()) name else "$dir/$name"; files[p] = b; return id(p) }
     private fun ok(data: Any?) = JSONObject().put("result", "success").put("data", data ?: JSONObject.NULL).toString()
 
     init {
@@ -75,13 +75,12 @@ class KDriveTest {
                     assertEquals((1..s.count).toList(), s.chunks.keys.toList())
                     val all = s.chunks.values.fold(ByteArray(0)) { a, b -> a + b }
                     assertEquals(s.total, all.size.toLong())
-                    put(s.dir, s.name, all)
-                    200 to ok(JSONObject().put("file", JSONObject()))
+                    200 to ok(JSONObject().put("file", JSONObject().put("id", put(s.dir, s.name, all))))
                 }
                 path.matches(Regex("/2/drive/42/upload/session/.*")) && x.requestMethod == "DELETE" -> { sessions.remove(path.substringAfterLast('/')); 200 to ok(true) }
                 path == "/3/drive/42/upload" -> {
                     assertEquals(q.getValue("total_size").toInt(), body.size)
-                    put(q["directory_path"] ?: "", q.getValue("file_name"), body); 200 to ok(JSONObject())
+                    200 to ok(JSONObject().put("id", put(q["directory_path"] ?: "", q.getValue("file_name"), body)))
                 }
                 path.endsWith("/name") -> {
                     val parent = ids.entries.first { it.value == path.split('/')[5].toLong() }.key
@@ -141,6 +140,18 @@ class KDriveTest {
         assertEquals(listOf(1, 2, 3, 4, 5), chunkNumbers)
         assertEquals("0123456789", String(files.getValue("d/f.bin")))
         assertEquals(null, r.uploadId)
+    }
+
+    /** Lien direct : id renvoyé par /upload (data.id) et par /finish (data.file.id) ; repli sur l'accueil du drive. */
+    @Test fun directLinkUsesFileId() {
+        val b = backend()
+        val small = Resume()
+        b.upload(tmp("x".toByteArray()), "a/x.txt", small) {}
+        assertEquals("https://ksuite.infomaniak.com/kdrive/app/drive/42/redirect/${ids.getValue("a/x.txt")}", b.link("a/x.txt", small.fileId))
+        val big = Resume()
+        b.upload(tmp("hello".toByteArray()), "big.bin", big) {}
+        assertEquals(ids.getValue("big.bin").toString(), big.fileId)
+        assertEquals("https://ksuite.infomaniak.com/kdrive/app/drive/42", b.link("big.bin", null))
     }
 
     @Test fun lostSessionIsNotFound() {

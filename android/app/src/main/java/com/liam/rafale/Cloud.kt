@@ -77,7 +77,7 @@ class Upload(
     fun toJson(): JSONObject = JSONObject().put("id", id).put("name", name).put("localPath", localPath)
         .put("storageId", storageId).put("key", key).put("size", size).put("deleteLocalAfter", deleteLocalAfter)
         .put("taskId", taskId).put("sent", sent).put("state", state.name).put("error", error).put("date", date)
-        .put("uploadId", resume.uploadId).put("etags", JSONArray(resume.etags)).put("started", resume.started)
+        .put("uploadId", resume.uploadId).put("etags", JSONArray(resume.etags)).put("started", resume.started).put("fileId", resume.fileId)
 
     companion object {
         fun from(o: JSONObject) = Upload(o.getString("id"), o.getString("name"), o.getString("localPath"),
@@ -90,6 +90,7 @@ class Upload(
             resume.uploadId = o.optString("uploadId").ifEmpty { null }
             o.optJSONArray("etags")?.let { a -> for (i in 0 until a.length()) resume.etags += a.getString(i) }
             resume.started = o.optBoolean("started")
+            resume.fileId = o.optString("fileId").ifEmpty { null }
         }
     }
 }
@@ -246,7 +247,7 @@ object Cloud {
     /** Envoi direct terminé : l'envoi apparaît comme réussi (lien, suppression distante). */
     fun directDone(t: Task, s: Storage) {
         val u = Upload(UUID.randomUUID().toString(), t.name, t.path, s.id, t.directKey!!, t.total, false, t.id)
-        u.state = UState.DONE; u.sent = u.size
+        u.state = UState.DONE; u.sent = u.size; u.resume.fileId = t.directResume.fileId
         synchronized(list) { list.add(0, u) }
         publish(true); persist()
         Notifier.uploadDone(app, u, s.displayName)
@@ -313,7 +314,7 @@ object Cloud {
     fun link(id: String): String? {
         val u = find(id) ?: return null
         val s = storage(u.storageId) ?: return null
-        return runCatching { backend(s, Secrets.get(s.id)).link(u.key) }.getOrNull()
+        return runCatching { backend(s, Secrets.get(s.id)).let { if (it is KDriveBackend) it.link(u.key, u.resume.fileId) else it.link(u.key) } }.getOrNull()
     }
 
     private fun find(id: String) = synchronized(list) { list.firstOrNull { it.id == id } }

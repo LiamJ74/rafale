@@ -110,6 +110,7 @@ class Resume(
     var started: Boolean = false,                    // FTP/SFTP : un essai a déjà écrit côté serveur
     var offset: Long = 0,                            // envoi par morceaux : octets confirmés côté serveur
     var method: String? = null,                      // envoi par morceaux WebDAV : méthode figée au départ
+    var fileId: String? = null,                      // kDrive : id du fichier créé (lien direct)
 )
 
 /** Téléchargement direct vers un stockage : taille d'un morceau (espace local nécessaire). */
@@ -535,7 +536,11 @@ class WebDavBackend(private val s: Storage, secret: String) : Backend {
         val last = offset + len >= total
         if (part == 1) mkdirs(key)
         resume.started = true
-        when (resume.method ?: s.chunkMethod) {
+        val method = resume.method ?: s.chunkMethod
+        // PATCH / PUT Content-Range : fichier partiel disparu → Apache comblerait le trou par des zéros sans erreur.
+        // Distant plus court que [offset] = état perdu (NOT_FOUND, Engine reprend tout) ; plus long = renvoi d'un morceau, permis.
+        if (part > 1 && (method == PATCH || method == RANGE)) appendSkip(size(key) ?: -1, offset, len)
+        when (method) {
             NEXTCLOUD -> {
                 val dest = mapOf("Destination" to url(key), "OC-Total-Length" to "$total")
                 val id = resume.uploadId ?: if (part == 1) "rafale-" + UUID.randomUUID() else throw CloudException(Reason.NOT_FOUND)
@@ -934,7 +939,12 @@ class KDriveBackend(private val s: Storage, token: String, private val api: Stri
         // petit fichier : envoi en une requête (recommandé par Infomaniak sous 100 Mo)
         val q = listOfNotNull("directory_id=$ROOT", dirOf(key).takeIf { it.isNotEmpty() }?.let { "directory_path=${enc(it)}" },
             "file_name=${enc(key.substringAfterLast('/'))}", "total_size=$len", "conflict=version").joinToString("&")
-        call("POST", "$api/3/drive/$drive/upload?$q", file = file, len = len, progress = progress)
+        resume.fileId = fileId(call("POST", "$api/3/drive/$drive/upload?$q", file = file, len = len, progress = progress))
+    }
+
+    /** Réponse de /upload (data = fichier) ou de /finish (data.file) → id du fichier. */
+    private fun fileId(d: Any?): String? = (d as? org.json.JSONObject)?.let { o ->
+        (o.optJSONObject("file") ?: o).optLong("id", 0).takeIf { it > 0 }?.toString()
     }
 
     /** Un appel = un morceau de DIRECT_CHUNK (ou le fichier entier), découpé en morceaux kDrive numérotés globalement. */
@@ -966,7 +976,7 @@ class KDriveBackend(private val s: Storage, token: String, private val api: Stri
             if (len == 0L) break
         }
         if (offset + len >= total) {
-            call("POST", "$api/3/drive/$drive/upload/session/$token/finish", "{}")
+            resume.fileId = fileId(call("POST", "$api/3/drive/$drive/upload/session/$token/finish", "{}"))
             resume.uploadId = null
         }
     }
@@ -993,8 +1003,9 @@ class KDriveBackend(private val s: Storage, token: String, private val api: Stri
         call("DELETE", "$api/2/drive/$drive/files/$id")   // vers la corbeille kDrive
     }
 
-    /** Pas d'appel réseau ici (appelé depuis l'UI) : lien vers le drive. ponytail: lien du fichier = garder son id à la fin de l'envoi. */
+    /** Pas d'appel réseau ici (appelé depuis l'UI) : lien vers le drive ; vers le fichier avec son id gardé à la fin de l'envoi. */
     override fun link(key: String) = "https://ksuite.infomaniak.com/kdrive/app/drive/$drive"
+    fun link(key: String, fileId: String?) = fileId?.let { "${link(key)}/redirect/$it" } ?: link(key)
 
     // ponytail: 1000 premiers éléments du dossier, paginer (cursor) si besoin
     override fun dirs(folder: String): List<String> {
