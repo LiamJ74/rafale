@@ -10,7 +10,7 @@ struct RafaleApp: App {
 
     init() {
         // `Rafale --selftest` : vérifie la signature SigV4 avec les vecteurs AWS, puis quitte
-        if CommandLine.arguments.contains("--selftest") { exit(SigV4.selfTest() ? 0 : 1) }
+        if CommandLine.arguments.contains("--selftest") { exit(SigV4.selfTest() && CloudCheck.selfTest() ? 0 : 1) }
         if let code = CloudCheck.run(CommandLine.arguments) { exit(code) }
     }
 

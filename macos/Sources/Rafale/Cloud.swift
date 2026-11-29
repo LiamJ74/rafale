@@ -7,15 +7,15 @@ import Security
 /// Un stockage distant. Le secret (clé secrète S3, mot de passe, phrase de passe de clé SSH) est dans le Trousseau, jamais ici.
 struct CloudStorage: Codable, Identifiable, Equatable, Hashable {
     enum Kind: String, Codable, CaseIterable {
-        case s3, webdav, ftp, sftp, scp
-        var title: String { ["s3": "S3", "webdav": "WebDAV", "ftp": "FTP", "sftp": "SFTP", "scp": "SCP"][rawValue]! }
-        /// Lien partageable (URL pré-signée / URL WebDAV) ; sinon on copie le chemin distant.
-        var shareable: Bool { self == .s3 || self == .webdav }
+        case s3, webdav, ftp, sftp, scp, kdrive
+        var title: String { ["s3": "S3", "webdav": "WebDAV", "ftp": "FTP", "sftp": "SFTP", "scp": "SCP", "kdrive": "kDrive"][rawValue]! }
+        /// Lien partageable (URL pré-signée / URL WebDAV / drive kDrive) ; sinon on copie le chemin distant.
+        var shareable: Bool { self == .s3 || self == .webdav || self == .kdrive }
         var usesHost: Bool { self == .ftp || self == .sftp || self == .scp }
         var isSSH: Bool { self == .sftp || self == .scp }
         /// sftp/scp sans terminal n'affichent pas de progression.
         var reportsProgress: Bool { !isSSH }
-        var icon: String { self == .s3 ? "externaldrive.fill.badge.icloud" : isSSH ? "terminal.fill" : "server.rack" }
+        var icon: String { self == .s3 ? "externaldrive.fill.badge.icloud" : self == .kdrive ? "cloud.fill" : isSSH ? "terminal.fill" : "server.rack" }
     }
     var id = UUID()
     var name = ""
@@ -29,6 +29,8 @@ struct CloudStorage: Codable, Identifiable, Equatable, Hashable {
     // WebDAV
     var url = ""
     var user = ""                // aussi FTP / SSH
+    // kDrive (API Infomaniak) : ID du drive ; le jeton d'API est le secret
+    var driveId = ""
     // FTP / SFTP / SCP
     var host = ""
     var port = 0                 // 0 = port standard
@@ -43,6 +45,8 @@ struct CloudStorage: Codable, Identifiable, Equatable, Hashable {
     var deleteLocal = false
     /// Destination de téléchargement directe (dossier tampon puis envoi).
     var direct = false
+    /// WebDAV : envoi par morceaux détecté au test (WebDAVBackend.nextcloud…), "" = pas encore testé.
+    var chunkMethod = ""
 
     init(kind: Kind = .s3) { self.kind = kind }
     /// Même principe qu'AppSettings : un champ absent du JSON prend sa valeur par défaut.
@@ -58,6 +62,7 @@ struct CloudStorage: Codable, Identifiable, Equatable, Hashable {
         deleteLocal = v(.deleteLocal, z.deleteLocal)
         host = v(.host, z.host); port = v(.port, z.port); keyPath = v(.keyPath, z.keyPath)
         ftps = v(.ftps, z.ftps); insecureTLS = v(.insecureTLS, z.insecureTLS); direct = v(.direct, z.direct)
+        driveId = v(.driveId, z.driveId); chunkMethod = v(.chunkMethod, z.chunkMethod)
     }
 
     var displayName: String {
@@ -65,6 +70,7 @@ struct CloudStorage: Codable, Identifiable, Equatable, Hashable {
         switch kind {
         case .s3: return bucket
         case .webdav: return URL(string: url)?.host ?? url
+        case .kdrive: return "kDrive \(driveId)"
         default: return host
         }
     }
@@ -120,7 +126,9 @@ struct CloudUpload: Codable, Identifiable, Equatable {
 
 struct CloudError: LocalizedError {
     let message: String
-    init(_ m: String) { message = m }
+    /// État distant introuvable (404, envoi expiré) : l'envoi par morceaux reprend tout, une fois.
+    var notFound = false
+    init(_ m: String, notFound: Bool = false) { message = m; self.notFound = notFound }
     var errorDescription: String? { message }
 }
 
@@ -257,10 +265,59 @@ struct SigV4 {
 
 // MARK: - clients
 
+/// État de reprise d'un envoi par morceaux, persisté avec le téléchargement (classe : les backends le modifient).
+final class ChunkResume: Codable, @unchecked Sendable {
+    var uploadId: String? = nil     // S3 multipart, dossier d'envoi Nextcloud, session kDrive (« jeton\nurl »)
+    var etags: [String] = []        // parties S3 déjà envoyées
+    var started = false             // FTP/SFTP/WebDAV : un essai a déjà écrit côté serveur
+    var offset: Int64 = 0           // octets confirmés côté serveur
+    var method: String? = nil       // WebDAV : méthode figée au départ
+    init() {}
+}
+
+/// Téléchargement direct vers un stockage : taille d'un morceau (espace local nécessaire).
+let directChunk: Int64 = 1 << 30
+
+/// Morceau commençant à `offset` : numéro (1…) et dernier octet inclus.
+func chunkAt(_ offset: Int64, _ total: Int64, _ size: Int64 = directChunk) -> (part: Int, end: Int64) {
+    (Int(offset / size) + 1, min(total, offset + size) - 1)
+}
+func chunkCount(_ total: Int64, _ size: Int64 = directChunk) -> Int { Int((total + size - 1) / size) }
+/// Ajout d'un morceau de `size` octets prévu à `base`, le serveur ayant déjà `have` octets : octets déjà présents (à sauter).
+func appendSkip(_ have: Int64, _ base: Int64, _ size: Int64) throws -> Int64 {
+    if have < base { throw CloudError("remote \(have) < \(base)", notFound: true) }
+    return min(have - base, size)
+}
+/// Dossier enfant / parent d'un chemin distant (garde le « / » initial d'un chemin absolu).
+func childFolder(_ folder: String, _ name: String) -> String {
+    CloudStorage.cleanFolder(folder.isEmpty ? name : folder.replacingOccurrences(of: "/+$", with: "", options: .regularExpression) + "/" + name)
+}
+func parentFolder(_ folder: String) -> String {
+    let f = CloudStorage.cleanFolder(folder)
+    guard let i = f.lastIndex(of: "/") else { return "" }
+    let p = String(f[..<i])
+    return p.isEmpty && f.hasPrefix("/") ? "/" : p
+}
+
 protocol CloudBackend {
     func upload(file: URL, size: Int64, key: String, progress: @escaping @Sendable (Int64) -> Void) async throws
     func delete(key: String) async throws
     func link(key: String) throws -> URL
+    /// Sous-dossiers de `folder` (même forme que CloudStorage.folder ; "" = racine), triés.
+    func dirs(_ folder: String) async throws -> [String]
+    /// Envoi par morceaux : `file` contient les octets [offset, offset + taille) du fichier final `key` de `total` octets
+    /// (SFTP : fichier creux, les données sont déjà à leur position `offset`). Morceau n° `part` (1…), dans l'ordre ;
+    /// un morceau peut être renvoyé (reprise) ; le dernier finalise. CloudError.notFound = état distant perdu.
+    func putChunk(file: URL, key: String, part: Int, offset: Int64, total: Int64, resume: ChunkResume) async throws
+    /// Abandonne un envoi resté à moitié (parties S3 facturées, fichier partiel).
+    func abort(key: String, resume: ChunkResume) async
+}
+
+extension CloudBackend {
+    func putChunk(file: URL, key: String, part: Int, offset: Int64, total: Int64, resume: ChunkResume) async throws {
+        throw CloudError("chunks")
+    }
+    func abort(key: String, resume: ChunkResume) async {}
 }
 
 func backend(_ s: CloudStorage, secret: String? = nil) -> CloudBackend {
@@ -269,7 +326,14 @@ func backend(_ s: CloudStorage, secret: String? = nil) -> CloudBackend {
     case .webdav: return WebDAVBackend(s: s, secret: secret ?? s.secret)
     case .ftp: return FTPBackend(s: s, secret: secret ?? s.secret)
     case .sftp, .scp: return SSHBackend(s: s, secret: secret ?? s.secret)
+    case .kdrive: return KDriveBackend(s: s, token: secret ?? s.secret)
     }
+}
+
+private func fileSize(_ u: URL) -> Int64 { (try? FileManager.default.attributesOfItem(atPath: u.path)[.size] as? Int64) ?? 0 }
+private func xmlText(_ s: String) -> String {
+    s.replacingOccurrences(of: "&lt;", with: "<").replacingOccurrences(of: "&gt;", with: ">")
+        .replacingOccurrences(of: "&quot;", with: "\"").replacingOccurrences(of: "&apos;", with: "'").replacingOccurrences(of: "&amp;", with: "&")
 }
 
 /// Remonte la progression d'envoi d'une tâche URLSession.
@@ -291,10 +355,27 @@ private func httpError(_ code: Int, _ body: Data) -> CloudError {
     case 401: return CloudError(String(localized: "Identifiants refusés (401)"))
     case 403: return CloudError(tag("Message", body).map { String(localized: "Accès refusé (403) : \($0)") }
                                 ?? String(localized: "Accès refusé (403)"))
-    case 404: return CloudError(String(localized: "Introuvable (404) : vérifie le bucket ou l'URL"))
+    case 404: return CloudError(String(localized: "Introuvable (404) : vérifie le bucket ou l'URL"), notFound: true)
     default:
         let m = [tag("Code", body), tag("Message", body)].compactMap { $0 }.joined(separator: " : ")
         return CloudError(m.isEmpty ? String(localized: "Le serveur a répondu \(String(code))") : "\(code) \(m)")
+    }
+}
+/// Requête quelconque (méthodes WebDAV comprises), corps facultatif depuis un fichier ; erreur si pas 2xx.
+@discardableResult
+private func ok(_ r: URLRequest, file: URL? = nil, body: Data? = nil) async throws -> (Data, HTTPURLResponse) {
+    let (d, resp) = if let file { try await URLSession.shared.upload(for: r, fromFile: file) }
+                    else if let body { try await URLSession.shared.upload(for: r, from: body) }
+                    else { try await URLSession.shared.data(for: r) }
+    let h = http(resp)
+    guard (200..<300).contains(h.statusCode) else { throw httpError(h.statusCode, d) }
+    return (d, h)
+}
+private extension URLRequest {
+    func with(_ headers: [String: String]) -> URLRequest {
+        var r = self
+        for (k, v) in headers { r.setValue(v, forHTTPHeaderField: k) }
+        return r
     }
 }
 
@@ -379,6 +460,58 @@ struct S3Backend: CloudBackend {
         }
     }
 
+    /// Un morceau = une partie multipart (≥ 5 Mio sauf la dernière : directChunk convient, 10 000 parties = 10 Tio).
+    func putChunk(file: URL, key: String, part: Int, offset: Int64, total: Int64, resume: ChunkResume) async throws {
+        let last = offset + fileSize(file) >= total
+        // multipart perdu alors que les parties précédentes ne sont plus en local : tout reprendre
+        let id: String
+        if let u = resume.uploadId { id = u } else {
+            guard part == 1 else { throw CloudError("multipart", notFound: true) }
+            let (d, _) = try await send(request("POST", try url(key, [("uploads", "")]), body: Data()), body: Data())
+            guard let u = tag("UploadId", d) else { throw CloudError(String(localized: "Réponse multipart invalide")) }
+            id = u; resume.uploadId = u; resume.etags = []
+        }
+        do {
+            let (pd, resp) = try await URLSession.shared.upload(
+                for: request("PUT", try url(key, [("partNumber", "\(part)"), ("uploadId", id)])), fromFile: file)
+            guard (200..<300).contains(http(resp).statusCode) else { throw httpError(http(resp).statusCode, pd) }
+            resume.etags = Array((resume.etags + Array(repeating: "", count: max(0, part - resume.etags.count))).prefix(part))
+            resume.etags[part - 1] = http(resp).value(forHTTPHeaderField: "ETag") ?? ""
+            guard last else { return }
+            let xml = "<CompleteMultipartUpload>"
+                + resume.etags.enumerated().map { "<Part><PartNumber>\($0.offset + 1)</PartNumber><ETag>\($0.element)</ETag></Part>" }.joined()
+                + "</CompleteMultipartUpload>"
+            let (cd, _) = try await send(request("POST", try url(key, [("uploadId", id)]), body: Data(xml.utf8)), body: Data(xml.utf8))
+            if tag("Code", cd) != nil { throw httpError(500, cd) }
+            resume.uploadId = nil; resume.etags = []
+        } catch let e as CloudError where e.notFound && last {
+            // déjà assemblé (coupure juste après Complete) : le fichier final est là, entier
+            let (_, h) = try await URLSession.shared.data(for: request("HEAD", try url(key)))
+            guard http(h).expectedContentLength == total else { throw e }
+            resume.uploadId = nil; resume.etags = []
+        }
+    }
+
+    func abort(key: String, resume: ChunkResume) async {
+        guard let id = resume.uploadId else { return }
+        _ = try? await send(request("DELETE", try url(key, [("uploadId", id)])))
+        resume.uploadId = nil; resume.etags = []
+    }
+
+    // ponytail: 1re page (1000 dossiers), suivre ContinuationToken si un jour il en faut plus
+    func dirs(_ folder: String) async throws -> [String] {
+        let t = folder.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+        let prefix = t.isEmpty ? "" : t + "/"
+        let (d, _) = try await send(request("GET", try url("", [("list-type", "2"), ("delimiter", "/"), ("prefix", prefix)])))
+        let body = String(decoding: d, as: UTF8.self)
+        return body.matches(of: #/<CommonPrefixes>\s*<Prefix>([^<]*)</Prefix>/#).map { m -> String in
+            var n = xmlText(String(m.1))
+            if n.hasPrefix(prefix) { n.removeFirst(prefix.count) }
+            while n.hasSuffix("/") { n.removeLast() }
+            return n
+        }.filter { !$0.isEmpty }.sorted()
+    }
+
     func delete(key: String) async throws { try await send(request("DELETE", try url(key))) }
     func link(key: String) throws -> URL { signer.presign(url: try url(key)) }
 }
@@ -401,12 +534,7 @@ struct WebDAVBackend: CloudBackend {
     }
 
     func upload(file: URL, size: Int64, key: String, progress: @escaping @Sendable (Int64) -> Void) async throws {
-        // crée les dossiers manquants un par un (405 = existe déjà : on ignore, le PUT dira s'il y a vraiment un souci)
-        let dirs = key.split(separator: "/").dropLast()
-        for i in dirs.indices {
-            let path = dirs[...i].joined(separator: "/") + "/"
-            _ = try? await URLSession.shared.data(for: request("MKCOL", try url(path)))
-        }
+        try await mkdirs(key)
         let (d, r) = try await URLSession.shared.upload(for: request("PUT", try url(key)), fromFile: file,
                                                         delegate: UploadProgress(progress))
         guard (200..<300).contains(http(r).statusCode) else { throw httpError(http(r).statusCode, d) }
@@ -419,6 +547,139 @@ struct WebDAVBackend: CloudBackend {
     }
     /// Lien direct (nécessite les identifiants WebDAV pour l'ouvrir).
     func link(key: String) throws -> URL { try url(key) }
+
+    // envoi par morceaux
+
+    static let nextcloud = "nextcloud"       // envoi par morceaux v2 (dossier uploads, MOVE .file)
+    static let patch = "sabredav"            // PATCH application/x-sabredav-partialupdate
+    static let range = "content-range"       // PUT Content-Range (Apache mod_dav)
+    static let none = "none"
+    static let chunked: Set = [nextcloud, patch, range]
+
+    /// Dossier d'envoi Nextcloud/ownCloud : …/remote.php/dav/uploads/<utilisateur>/<id>.
+    private func uploadDir(_ id: String) throws -> URL {
+        var base = s.url.trimmingCharacters(in: .whitespacesAndNewlines)
+        while base.hasSuffix("/") { base.removeLast() }
+        guard let r = base.range(of: "/remote.php/dav") else { throw CloudError(String(localized: "URL WebDAV invalide")) }
+        // utilisateur de l'URL (…/files/<id>/…) : peut différer de l'identifiant de connexion (e-mail)
+        let tail = base[r.lowerBound...]
+        let user = tail.hasPrefix("/remote.php/dav/files/")
+            ? String(tail.dropFirst("/remote.php/dav/files/".count).prefix { $0 != "/" }) : SigV4.encode(s.user)
+        guard let u = URL(string: base[..<r.lowerBound] + "/remote.php/dav/uploads/\(user)/\(id)") else { throw CloudError(String(localized: "URL WebDAV invalide")) }
+        return u
+    }
+
+    func putChunk(file: URL, key: String, part: Int, offset: Int64, total: Int64, resume: ChunkResume) async throws {
+        let len = fileSize(file), last = offset + len >= total
+        if part == 1 { try await mkdirs(key) }
+        let method = resume.method ?? s.chunkMethod
+        // fichier partiel effacé ou tronqué : écrire plus loin laisserait un trou (Apache remplit de zéros)
+        if part > 1, method == Self.patch || method == Self.range, (await size(key) ?? 0) < offset {
+            throw CloudError("remote < \(offset)", notFound: true)
+        }
+        resume.started = true
+        switch method {
+        case Self.nextcloud:
+            let dest = ["Destination": try url(key).absoluteString, "OC-Total-Length": "\(total)"]
+            let id: String
+            if let u = resume.uploadId { id = u } else {
+                guard part == 1 else { throw CloudError("nextcloud", notFound: true) }
+                id = "rafale-" + UUID().uuidString
+                try await ok(request("MKCOL", try uploadDir(id)).with(dest))
+                resume.uploadId = id
+            }
+            // morceau renvoyé = écrasé ; dossier disparu (expiré) = 404 → tout reprendre
+            try await ok(request("PUT", try uploadDir(id).appendingPathComponent(String(format: "%05d", part))).with(dest), file: file)
+            if last { try await ok(request("MOVE", try uploadDir(id).appendingPathComponent(".file")).with(dest)); resume.uploadId = nil }
+        // 1er morceau : PUT simple (crée / tronque) ; les suivants écrivent à leur position exacte (renvoi idempotent)
+        case Self.patch where part > 1:
+            try await ok(request("PATCH", try url(key)).with(["Content-Type": "application/x-sabredav-partialupdate",
+                                                              "X-Update-Range": "bytes=\(offset)-\(offset + len - 1)"]), file: file)
+        case Self.range where part > 1:
+            try await ok(request("PUT", try url(key)).with(["Content-Range": "bytes \(offset)-\(offset + len - 1)/*"]), file: file)
+        case Self.patch, Self.range: try await ok(request("PUT", try url(key)), file: file)
+        default: throw CloudError("chunks")
+        }
+    }
+
+    func abort(key: String, resume: ChunkResume) async {
+        guard resume.started else { return }
+        if (resume.method ?? s.chunkMethod) == Self.nextcloud, let id = resume.uploadId, let u = try? uploadDir(id) {
+            _ = try? await URLSession.shared.data(for: request("DELETE", u))
+        }
+        try? await delete(key: key)
+        resume.uploadId = nil
+    }
+
+    private func mkdirs(_ key: String) async throws {
+        // crée les dossiers manquants un par un (405 = existe déjà : on ignore, le PUT dira s'il y a vraiment un souci)
+        let dirs = key.split(separator: "/").dropLast()
+        for i in dirs.indices {
+            _ = try? await URLSession.shared.data(for: request("MKCOL", try url(dirs[...i].joined(separator: "/") + "/")))
+        }
+    }
+
+    private func propfind(_ u: URL, depth: String, prop: String) async throws -> String {
+        let body = Data(#"<?xml version="1.0" encoding="utf-8"?><d:propfind xmlns:d="DAV:"><d:prop><d:\#(prop)/></d:prop></d:propfind>"#.utf8)
+        let (d, r) = try await URLSession.shared.upload(
+            for: request("PROPFIND", u).with(["Depth": depth, "Content-Type": "application/xml; charset=utf-8"]), from: body)
+        guard http(r).statusCode == 207 else { throw httpError(http(r).statusCode, d) }
+        return String(decoding: d, as: UTF8.self)
+    }
+
+    /// Taille distante (PROPFIND Depth 0).
+    func size(_ key: String) async -> Int64? {
+        guard let x = try? await propfind(try url(key), depth: "0", prop: "getcontentlength"),
+              let m = x.firstMatch(of: #/(?i)<(?:[\w-]+:)?getcontentlength\b[^>]*>\s*(\d+)\s*</#) else { return nil }
+        return Int64(m.1)
+    }
+
+    /// Méthode d'envoi par morceaux de ce serveur, VÉRIFIÉE : un petit fichier envoyé en 2 morceaux doit arriver entier
+    /// (taille et contenu). Essais dans l'ordre Nextcloud/ownCloud, SabreDAV PATCH, PUT Content-Range ; sinon none.
+    func detectChunking() async -> String {
+        let key = s.key(for: ".rafale-chunk-test.bin")
+        let tmp = FileManager.default.temporaryDirectory
+        for m in (s.url.contains("/remote.php/dav") ? [Self.nextcloud] : []) + [Self.patch, Self.range] {
+            // Nextcloud : morceaux de 5 Mo minimum (sauf le dernier)
+            let a = Data((0..<(m == Self.nextcloud ? 5 << 20 : 7)).map { UInt8(97 + $0 % 26) }), b = Data("rafale".utf8)
+            let f1 = tmp.appendingPathComponent("rafale-chunk1-\(UUID().uuidString)"), f2 = tmp.appendingPathComponent("rafale-chunk2-\(UUID().uuidString)")
+            defer { try? FileManager.default.removeItem(at: f1); try? FileManager.default.removeItem(at: f2) }
+            let r = ChunkResume(), total = Int64(a.count + b.count)
+            r.method = m
+            var good = false
+            do {
+                try a.write(to: f1); try b.write(to: f2)
+                try await putChunk(file: f1, key: key, part: 1, offset: 0, total: total, resume: r)
+                try await putChunk(file: f2, key: key, part: 2, offset: Int64(a.count), total: total, resume: r)
+                if await size(key) == total { good = try await ok(request("GET", try url(key))).0 == a + b }
+            } catch {}
+            await abort(key: key, resume: r)
+            if good { return m }
+        }
+        return Self.none
+    }
+
+    func dirs(_ folder: String) async throws -> [String] {
+        let f = folder.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+        var base = s.url.trimmingCharacters(in: .whitespacesAndNewlines)
+        while base.hasSuffix("/") { base.removeLast() }
+        guard let u = f.isEmpty ? URL(string: base + "/") : URL(string: try url(f).absoluteString + "/"), u.host != nil
+        else { throw CloudError(String(localized: "URL WebDAV invalide")) }
+        let x = try await propfind(u, depth: "1", prop: "resourcetype")
+        var me = u.path(percentEncoded: false)
+        while me.hasSuffix("/") { me.removeLast() }
+        let names = x.split(separator: #/<(?:[\w-]+:)?response\b/#).dropFirst()
+            .filter { $0.contains(#/<(?:[\w-]+:)?collection\b/#) }
+            .compactMap { $0.firstMatch(of: #/<(?:[\w-]+:)?href[^>]*>([^<]*)</#).map { xmlText(String($0.1)).trimmingCharacters(in: .whitespaces) } }
+            .map { h -> String in
+                var p = (URL(string: h)?.path(percentEncoded: false)) ?? h
+                while p.hasSuffix("/") { p.removeLast() }
+                return p
+            }
+            .filter { $0 != me && !$0.isEmpty }
+            .compactMap { $0.split(separator: "/").last.map(String.init) }
+        return Array(Set(names)).sorted()
+    }
 }
 
 // MARK: - outils externes (curl, OpenSSH)
@@ -479,7 +740,8 @@ struct FTPBackend: CloudBackend {
         if s.ftps && s.insecureTLS { c += "insecure\n" }
         return c + "connect-timeout = 20\n"
     }
-    private func curl(_ args: [String], onErr: (@Sendable (String) -> Void)? = nil) async throws {
+    @discardableResult
+    private func curl(_ args: [String], onErr: (@Sendable (String) -> Void)? = nil) async throws -> String {
         let r = try await Shell.run("/usr/bin/curl", ["-K", "-"] + args, input: config, onErr: onErr)
         guard r.code == 0 else {
             // ex. « curl: (67) Access denied: 530 »
@@ -491,6 +753,32 @@ struct FTPBackend: CloudBackend {
             default: throw CloudError(line.map(String.init) ?? "curl \(r.code)")
             }
         }
+        return r.out
+    }
+
+    /// Écrit le morceau à la position `offset` de `key` : reprend après ce que le serveur a déjà (APPE), sinon écrase (STOR).
+    func putChunk(file: URL, key: String, part: Int, offset: Int64, total: Int64, resume: ChunkResume) async throws {
+        let size = fileSize(file)
+        // reprise : seulement si un essai précédent a déjà écrit ce fichier (sinon on écrase)
+        var have: Int64 = 0
+        if resume.started || offset > 0, let out = try? await curl(["-sS", "-I", try url(key).absoluteString]),
+           let m = out.firstMatch(of: #/(?i)content-length:\s*(\d+)/#) { have = Int64(m.1) ?? 0 }
+        let skip = offset == 0 && have > size ? 0 : try appendSkip(have, offset, size)
+        if skip == size && size > 0 { return }
+        resume.started = true
+        // -C : saute ces octets du morceau local et ajoute (APPE) ; --append : ajoute tout le morceau
+        let mode = offset + skip == 0 ? [] : ["--append"] + (skip > 0 ? ["-C", "\(skip)"] : [])
+        try await curl(["-sS", "--ftp-create-dirs"] + mode + ["-T", file.path, try url(key).absoluteString])
+    }
+    func abort(key: String, resume: ChunkResume) async { if resume.started { try? await delete(key: key) } }
+
+    /// Liste LIST façon « ls -l » (lignes commençant par « d »). ponytail: serveurs Unix ; MLSD si un serveur Windows coince.
+    func dirs(_ folder: String) async throws -> [String] {
+        let f = folder.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+        let out = try await curl(["-sS", try url(f.isEmpty ? "" : f + "/").absoluteString])
+        return out.split(whereSeparator: { $0 == "\n" || $0 == "\r" }).filter { $0.hasPrefix("d") }
+            .compactMap { l in l.split(separator: " ", maxSplits: 8, omittingEmptySubsequences: true).dropFirst(8).first.map(String.init) }
+            .filter { $0 != "." && $0 != ".." }.sorted()
     }
 
     func upload(file: URL, size: Int64, key: String, progress: @escaping @Sendable (Int64) -> Void) async throws {
@@ -532,7 +820,8 @@ struct SSHBackend: CloudBackend {
         return o
     }
 
-    private func run(_ exe: String, _ args: [String], input: String? = nil) async throws {
+    @discardableResult
+    private func run(_ exe: String, _ args: [String], input: String? = nil) async throws -> String {
         guard !s.host.trimmingCharacters(in: .whitespaces).isEmpty else { throw CloudError(String(localized: "Hôte invalide")) }
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("rafale-askpass-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
@@ -544,6 +833,7 @@ struct SSHBackend: CloudBackend {
             "SSH_ASKPASS": askpass.path, "SSH_ASKPASS_REQUIRE": "force", "RAFALE_ASKPASS": secret, "DISPLAY": ":0",
         ])
         guard r.code == 0 else { throw Self.error(r.err) }
+        return r.out
     }
 
     static func error(_ err: String) -> CloudError {
@@ -587,6 +877,37 @@ struct SSHBackend: CloudBackend {
         progress(size)
     }
 
+    /// SFTP seulement (SCP ne sait pas écrire à une position). Le fichier est creux : le morceau est déjà à `offset`.
+    func putChunk(file: URL, key: String, part: Int, offset: Int64, total: Int64, resume: ChunkResume) async throws {
+        guard s.kind == .sftp else { throw CloudError("chunks") }
+        let path = remote(key), len = fileSize(file) - offset
+        resume.started = true
+        if offset == 0 { return try await upload(file: file, size: len, key: key) { _ in } }   // 1er morceau : écrase
+        let out = try await run("/usr/bin/sftp", ["-b", "-", target], input: "-ls -ln \(Self.sq(path))\n")
+        let have = out.split(separator: "\n").first { !$0.hasPrefix("sftp>") && !$0.isEmpty }
+            .flatMap { $0.split(separator: " ").dropFirst(4).first }.flatMap { Int64($0) } ?? 0
+        if try appendSkip(have, offset, len) == len { return }
+        // reput reprend à la taille distante : dans le fichier creux, les octets attendus sont au même endroit
+        try await run("/usr/bin/sftp", ["-b", "-", target], input: "reput \(Self.sq(file.path)) \(Self.sq(path))\n")
+    }
+    func abort(key: String, resume: ChunkResume) async { if resume.started { try? await delete(key: key) } }
+
+    func dirs(_ folder: String) async throws -> [String] {
+        let f = folder.isEmpty ? "." : folder
+        let lines: [Substring]
+        if s.kind == .sftp {
+            lines = try await run("/usr/bin/sftp", ["-b", "-", target], input: "ls -la \(Self.sq(f))\n").split(separator: "\n")
+                .filter { $0.hasPrefix("d") }
+                .compactMap { $0.split(separator: " ", maxSplits: 8, omittingEmptySubsequences: true).dropFirst(8).first }
+                .compactMap { $0.split(separator: "/").last }
+        } else {
+            // SCP : il faut un shell (ls)
+            lines = try await run("/usr/bin/ssh", [target, "ls -1Ap -- " + Self.shq(f)]).split(separator: "\n")
+                .filter { $0.hasSuffix("/") }.map { $0.dropLast() }
+        }
+        return lines.map(String.init).filter { !$0.isEmpty && $0 != "." && $0 != ".." }.sorted()
+    }
+
     func delete(key: String) async throws {
         if s.kind == .sftp { try await run("/usr/bin/sftp", ["-b", "-", target], input: "rm \(Self.sq(remote(key)))\n") }
         else { try await run("/usr/bin/ssh", [target, "rm -f -- " + Self.shq(remote(key))]) }
@@ -599,6 +920,166 @@ struct SSHBackend: CloudBackend {
         c.path = "/" + (s.folder.hasPrefix("/") ? String(remote(key).dropFirst()) : remote(key))
         guard let u = c.url else { throw CloudError(String(localized: "Hôte invalide")) }
         return u
+    }
+}
+
+// MARK: - kDrive (API Infomaniak)
+
+/// kDrive via l'API officielle (jeton personnel, portée « kDrive »). Envoi par sessions : morceaux de `size`,
+/// numérotés sur tout le fichier ; la session vit 4 h au plus (au-delà : notFound, le mode morceaux reprend tout une fois).
+/// Chemins relatifs à la racine du drive (dossier n° 1) ; les dossiers manquants sont créés par l'API.
+struct KDriveBackend: CloudBackend {
+    let s: CloudStorage, token: String
+    /// RAFALE_KDRIVE_API : faux serveur local pour les tests.
+    var api = ProcessInfo.processInfo.environment["RAFALE_KDRIVE_API"] ?? "https://api.infomaniak.com"
+    /// Morceau kDrive : directChunk en est un multiple ; limite API : 1 Go par morceau. RAFALE_KDRIVE_CHUNK : tests.
+    var size = Int64(ProcessInfo.processInfo.environment["RAFALE_KDRIVE_CHUNK"] ?? "") ?? 256 << 20
+    private static let root = 1
+
+    private var drive: String {
+        get throws {
+            let d = s.driveId.trimmingCharacters(in: .whitespaces)
+            guard !d.isEmpty, d.allSatisfy(\.isNumber) else { throw CloudError(String(localized: "ID du drive invalide")) }
+            return d
+        }
+    }
+    private static func enc(_ v: String) -> String { SigV4.encode(v) }
+    private static func json(_ v: Any) -> String { String(decoding: (try? JSONSerialization.data(withJSONObject: v)) ?? Data(), as: UTF8.self) }
+    private func dirOf(_ key: String) -> String {
+        (key as NSString).deletingLastPathComponent.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+    }
+
+    /// Appel JSON : erreur HTTP ou {"result":"error"} → CloudError ; renvoie « data ».
+    @discardableResult
+    private func call(_ method: String, _ url: String, json: String? = nil, file: URL? = nil, data: Data? = nil,
+                      progress: (@Sendable (Int64) -> Void)? = nil) async throws -> Any? {
+        guard let u = URL(string: url) else { throw CloudError(String(localized: "ID du drive invalide")) }
+        var r = URLRequest(url: u)
+        r.httpMethod = method
+        r.setValue("Bearer " + token.trimmingCharacters(in: .whitespacesAndNewlines), forHTTPHeaderField: "Authorization")
+        r.setValue(json != nil ? "application/json" : "application/octet-stream", forHTTPHeaderField: "Content-Type")
+        let delegate = progress.map(UploadProgress.init)
+        let (d, resp) = if let file { try await URLSession.shared.upload(for: r, fromFile: file, delegate: delegate) }
+                        else if let b = data ?? json.map({ Data($0.utf8) }) ?? (method == "POST" ? Data() : nil) {
+                            try await URLSession.shared.upload(for: r, from: b, delegate: delegate)
+                        } else { try await URLSession.shared.data(for: r) }
+        let code = http(resp).statusCode
+        let o = (try? JSONSerialization.jsonObject(with: d)) as? [String: Any]
+        guard (200..<300).contains(code), o?["result"] as? String != "error" else {
+            let e = o?["error"] as? [String: Any]
+            let c = e?["code"] as? String ?? ""
+            let desc = [c, e?["description"] as? String ?? ""].filter { !$0.isEmpty }.joined(separator: " : ")
+            switch code {
+            case 401: throw CloudError(String(localized: "Identifiants refusés (401)"))
+            case 403: throw CloudError(desc.isEmpty ? String(localized: "Accès refusé (403)") : String(localized: "Accès refusé (403) : \(desc)"))
+            default:
+                throw CloudError(desc.isEmpty ? String(localized: "Le serveur a répondu \(String(code))") : "\(code) \(desc)",
+                                 notFound: code == 404 || c.contains("not_found") || c.contains("session"))
+            }
+        }
+        return o?["data"]
+    }
+
+    func upload(file: URL, size len: Int64, key: String, progress: @escaping @Sendable (Int64) -> Void) async throws {
+        if len > size { return try await putChunk(file: file, key: key, part: 1, offset: 0, total: len, resume: ChunkResume(), progress: progress) }
+        // petit fichier : envoi en une requête
+        var q = ["directory_id=\(Self.root)"]
+        if !dirOf(key).isEmpty { q.append("directory_path=" + Self.enc(dirOf(key))) }
+        q += ["file_name=" + Self.enc((key as NSString).lastPathComponent), "total_size=\(len)", "conflict=version"]
+        try await call("POST", "\(api)/3/drive/\(try drive)/upload?" + q.joined(separator: "&"), file: file, progress: progress)
+    }
+
+    func putChunk(file: URL, key: String, part: Int, offset: Int64, total: Int64, resume: ChunkResume) async throws {
+        try await putChunk(file: file, key: key, part: part, offset: offset, total: total, resume: resume, progress: nil)
+    }
+
+    /// Un appel = un morceau directChunk (ou le fichier entier), découpé en morceaux kDrive numérotés globalement.
+    private func putChunk(file: URL, key: String, part: Int, offset: Int64, total: Int64, resume: ChunkResume,
+                          progress: (@Sendable (Int64) -> Void)?) async throws {
+        let len = fileSize(file), d = try drive
+        if part == 1 || resume.uploadId == nil {
+            guard part == 1 else { throw CloudError("session", notFound: true) }
+            if resume.uploadId != nil { await abort(key: key, resume: resume) }
+            var body: [String: Any] = ["conflict": "version", "directory_id": Self.root, "file_name": (key as NSString).lastPathComponent,
+                                       "total_size": total, "total_chunks": max(1, chunkCount(total, size))]
+            if !dirOf(key).isEmpty { body["directory_path"] = dirOf(key) }
+            guard let o = try await call("POST", "\(api)/3/drive/\(d)/upload/session/start", json: Self.json(body)) as? [String: Any],
+                  let t = o["token"] as? String else { throw CloudError(String(localized: "Réponse multipart invalide")) }
+            var host = (o["upload_url"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? api
+            while host.hasSuffix("/") { host.removeLast() }
+            resume.uploadId = t + "\n" + host
+            resume.started = true
+        }
+        let parts = resume.uploadId!.split(separator: "\n").map(String.init)
+        let (token, host) = (parts[0], parts.count > 1 ? parts[1] : api)
+        var sent: Int64 = 0
+        repeat {
+            try Task.checkCancellation()
+            let n = (offset + sent) / size + 1, base = sent, count = min(size, len - sent)
+            // morceau kDrive = tout le fichier, ou copie de la tranche (envoyée depuis le disque : mémoire constante)
+            let piece = count == len ? file : try copyRange(file, from: sent, count: count)
+            defer { if piece != file { try? FileManager.default.removeItem(at: piece) } }
+            try await call("POST", "\(host)/3/drive/\(d)/upload/session/\(token)/chunk?chunk_number=\(n)&chunk_size=\(count)",
+                           file: piece, progress: progress.map { p in { @Sendable (v: Int64) in p(base + v) } })
+            sent += count
+        } while sent < len
+        if offset + len >= total {
+            try await call("POST", "\(api)/3/drive/\(d)/upload/session/\(token)/finish", json: "{}")
+            resume.uploadId = nil
+        }
+    }
+
+    /// Copie de [from, from + count) de `file` dans un fichier temporaire voisin.
+    private func copyRange(_ file: URL, from: Int64, count: Int64) throws -> URL {
+        let out = file.deletingLastPathComponent().appendingPathComponent(".kdrive-" + UUID().uuidString)
+        FileManager.default.createFile(atPath: out.path, contents: nil)
+        let i = try FileHandle(forReadingFrom: file), o = try FileHandle(forWritingTo: out)
+        defer { try? i.close(); try? o.close() }
+        try i.seek(toOffset: UInt64(from))
+        var left = count
+        while left > 0 {
+            try autoreleasepool {
+                let d = try i.read(upToCount: Int(min(left, 8 << 20))) ?? Data()
+                if d.isEmpty { throw CloudError("EOF") }
+                try o.write(contentsOf: d)
+                left -= Int64(d.count)
+            }
+        }
+        return out
+    }
+
+    func abort(key: String, resume: ChunkResume) async {
+        guard let t = resume.uploadId?.split(separator: "\n").first, let d = try? drive else { return }
+        _ = try? await call("DELETE", "\(api)/2/drive/\(d)/upload/session/\(t)")
+        resume.uploadId = nil
+    }
+
+    /// Identifiant du fichier/dossier `path` (relatif à la racine), nil s'il n'existe pas.
+    private func idOf(_ path: String) async throws -> Int? {
+        var id = Self.root
+        for name in path.split(separator: "/") where !name.isEmpty {
+            do {
+                let o = try await call("GET", "\(api)/3/drive/\(try drive)/files/\(id)/name?name=\(Self.enc(String(name)))") as? [String: Any]
+                guard let n = o?["id"] as? Int, n > 0 else { return nil }
+                id = n
+            } catch let e as CloudError where e.notFound { return nil }
+        }
+        return id
+    }
+
+    func delete(key: String) async throws {
+        guard let id = try await idOf(key) else { return }
+        try await call("DELETE", "\(api)/2/drive/\(try drive)/files/\(id)")   // vers la corbeille kDrive
+    }
+
+    /// Pas d'appel réseau : lien vers le drive. ponytail: lien du fichier = garder son id à la fin de l'envoi.
+    func link(key: String) throws -> URL { URL(string: "https://ksuite.infomaniak.com/kdrive/app/drive/\(try drive)")! }
+
+    // ponytail: 1000 premiers éléments du dossier, paginer (cursor) si besoin
+    func dirs(_ folder: String) async throws -> [String] {
+        guard let id = try await idOf(folder) else { throw CloudError(String(localized: "Introuvable (404) : vérifie le bucket ou l'URL"), notFound: true) }
+        let a = try await call("GET", "\(api)/3/drive/\(try drive)/files/\(id)/files?limit=1000") as? [[String: Any]] ?? []
+        return a.filter { $0["type"] as? String == "dir" }.compactMap { $0["name"] as? String }.filter { !$0.isEmpty }.sorted()
     }
 }
 
@@ -647,8 +1128,9 @@ final class Cloud: ObservableObject {
         storages.removeAll { $0.id == s.id }
     }
 
-    /// Envoie puis supprime un petit fichier : vérifie l'URL, les identifiants et le droit d'écriture. nil = OK.
-    func test(_ s: CloudStorage, secret: String) async -> String? {
+    /// Envoie puis supprime un petit fichier : vérifie l'URL, les identifiants et le droit d'écriture.
+    /// WebDAV : détecte aussi la méthode d'envoi par morceaux (à garder dans CloudStorage.chunkMethod).
+    nonisolated static func test(_ s: CloudStorage, secret: String) async -> (error: String?, chunkMethod: String) {
         let tmp = FileManager.default.temporaryDirectory.appendingPathComponent("rafale-test-\(UUID().uuidString).txt")
         defer { try? FileManager.default.removeItem(at: tmp) }
         do {
@@ -656,8 +1138,46 @@ final class Cloud: ObservableObject {
             let b = backend(s, secret: secret), key = s.key(for: ".rafale-test.txt")
             try await b.upload(file: tmp, size: 7, key: key) { _ in }
             try await b.delete(key: key)
-            return nil
-        } catch { return error.localizedDescription }
+            return (nil, await (b as? WebDAVBackend)?.detectChunking() ?? "")
+        } catch { return (error.localizedDescription, "") }
+    }
+
+    /// Envoi par morceaux affiché (nil = copie complète).
+    nonisolated static func chunkLabel(_ s: CloudStorage) -> String? {
+        switch s.kind {
+        case .s3: return "S3 multipart"
+        case .ftp: return "FTP APPE"
+        case .sftp: return "SFTP"
+        case .scp: return nil
+        case .kdrive: return "kDrive (sessions)"
+        case .webdav:
+            return [WebDAVBackend.nextcloud: "Nextcloud/ownCloud", WebDAVBackend.patch: "SabreDAV PATCH",
+                    WebDAVBackend.range: "PUT Content-Range"][s.chunkMethod]
+        }
+    }
+
+    /// Le stockage accepte-t-il l'envoi par morceaux ? WebDAV jamais testé : détection maintenant, mémorisée.
+    func chunkable(_ s: CloudStorage) async -> Bool {
+        if s.kind == .webdav && s.chunkMethod.isEmpty {
+            let m = await WebDAVBackend(s: s, secret: s.secret).detectChunking()
+            if let i = storages.firstIndex(where: { $0.id == s.id }) { storages[i].chunkMethod = m }
+            return WebDAVBackend.chunked.contains(m)
+        }
+        return Self.chunkLabel(s) != nil
+    }
+
+    /// Sous-dossiers distants de `folder` (navigateur de dossiers) ; `secret` : stockage pas encore enregistré.
+    nonisolated static func dirs(_ s: CloudStorage, _ folder: String, secret: String? = nil) async throws -> [String] {
+        try await backend(s, secret: secret).dirs(CloudStorage.cleanFolder(folder))
+    }
+
+    /// Téléchargement direct par morceaux terminé : l'envoi apparaît comme réussi (lien, suppression distante).
+    func directDone(_ f: Finished, storage s: CloudStorage) {
+        var u = CloudUpload(name: f.name, localPath: "", storageID: s.id, key: f.remoteKey ?? s.key(for: f.name),
+                            size: f.size, deleteLocalAfter: false)
+        u.source = f.id; u.state = .done; u.sent = f.size
+        uploads.insert(u, at: 0)
+        saveUploads()
     }
 
     // envois
@@ -809,6 +1329,52 @@ enum CloudCheck {
             print(v.map { "lisible, sha256 " + SigV4.sha256Hex(Data($0.utf8)).prefix(12) } ?? "illisible")
             return v == nil ? 1 : 0
         }
+        // `--cloud-test <stockage.json>` : test de l'éditeur (envoi + suppression, méthode d'envoi par morceaux)
+        // `--cloud-dirs <stockage.json> <dossier>` : sous-dossiers (navigateur)
+        // `--chunk-check <stockage.json> <url> <taille morceau> <état.json>` : téléchargement direct par morceaux ;
+        //   RAFALE_CHUNK_STOP=n s'arrête après n morceaux (reprise testée en relançant avec le même état)
+        let env = ProcessInfo.processInfo.environment
+        func storage(_ p: String) -> CloudStorage? {
+            (try? Data(contentsOf: URL(fileURLWithPath: p))).flatMap { try? JSONDecoder().decode(CloudStorage.self, from: $0) }
+        }
+        if let i = args.firstIndex(of: "--cloud-test"), args.count > i + 1, let s = storage(args[i + 1]) {
+            return block {
+                let r = await Cloud.test(s, secret: env["RAFALE_SECRET"] ?? "")
+                var t = s; t.chunkMethod = r.chunkMethod
+                print("test : \(r.error ?? "OK") · méthode : \(r.chunkMethod) · morceaux : \(Cloud.chunkLabel(t) ?? "copie complète")")
+                if r.error != nil { throw CloudError("test") }
+            }
+        }
+        if let i = args.firstIndex(of: "--cloud-dirs"), args.count > i + 2, let s = storage(args[i + 1]) {
+            return block { print("dossiers : \(try await Cloud.dirs(s, args[i + 2], secret: env["RAFALE_SECRET"] ?? ""))") }
+        }
+        if let i = args.firstIndex(of: "--chunk-check"), args.count > i + 4, let s = storage(args[i + 1]), let size = Int64(args[i + 3]) {
+            let stateURL = URL(fileURLWithPath: args[i + 4])
+            nonisolated(unsafe) var j = (try? Data(contentsOf: stateURL)).flatMap { try? JSONDecoder().decode(ChunkJob.self, from: $0) }
+                ?? ChunkJob(url: args[i + 2], name: URL(string: args[i + 2])?.lastPathComponent ?? "f", storageID: s.id, folder: s.folder, total: 0)
+            let stop = Int(env["RAFALE_CHUNK_STOP"] ?? "") ?? .max
+            return block {
+                if j.total == 0 {
+                    guard let p = await ChunkEngine.probe(URL(string: j.url)!, headers: [:]) else { throw CloudError("pas de Range") }
+                    j.total = p.total
+                }
+                print("total \(j.total), reprise à \(j.resume.offset), \(chunkCount(j.total, size)) morceaux")
+                let saves = Seen(), job = j
+                let dir = FileManager.default.temporaryDirectory.appendingPathComponent("rafale-chunk-check")
+                let t = Task {
+                    try await ChunkEngine.run(job, storage: s, secret: env["RAFALE_SECRET"], dir: dir, size: size, counter: ChunkCounter()) {
+                        try? JSONEncoder().encode(job).write(to: stateURL)
+                        saves.add(job.resume.offset)
+                        let left = (try? FileManager.default.contentsOfDirectory(atPath: dir.path)) ?? []
+                        print("morceau envoyé, offset \(job.resume.offset), tampon local : \(left)")
+                        if saves.count >= stop { withUnsafeCurrentTask { $0?.cancel() } }
+                    }
+                }
+                do { try await t.value } catch where saves.count >= stop { print("arrêt simulé"); return }
+                try? FileManager.default.removeItem(at: stateURL)
+                print("terminé : \(s.key(for: job.name))")
+            }
+        }
         guard let i = args.firstIndex(where: { $0 == "--cloud-check" || $0 == "--cloud-delete" }), args.count > i + 2,
               let d = try? Data(contentsOf: URL(fileURLWithPath: args[i + 1])),
               let s = try? JSONDecoder().decode(CloudStorage.self, from: d) else { return nil }
@@ -836,5 +1402,29 @@ enum CloudCheck {
         }
         done.wait()
         return code
+    }
+
+    /// Exécute `body` jusqu'au bout (hors de l'acteur principal) ; 0 = OK, 1 = échec affiché.
+    private static func block(_ body: @escaping @Sendable () async throws -> Void) -> Int32 {
+        let done = DispatchSemaphore(value: 0), seen = Seen()
+        Task.detached {
+            do { try await body() } catch { print("ÉCHEC : \(error.localizedDescription)"); seen.add(1) }
+            done.signal()
+        }
+        done.wait()
+        return seen.count == 0 ? 0 : 1
+    }
+
+    /// Logique pure du mode morceaux et du navigateur (lancé par --selftest).
+    static func selfTest() -> Bool {
+        let g = Int64(1) << 30
+        var ok = chunkAt(0, 3 * g).part == 1 && chunkAt(0, 3 * g).end == g - 1 && chunkAt(g, 3 * g).part == 2
+            && chunkAt(2 * g, 2 * g + 5).end == 2 * g + 4 && chunkCount(3 * g) == 3 && chunkCount(3 * g + 1) == 4
+        ok = ok && (try? appendSkip(10, 10, 5)) == 0 && (try? appendSkip(12, 10, 5)) == 2 && (try? appendSkip(99, 10, 5)) == 5
+            && (try? appendSkip(3, 10, 5)) == nil
+        ok = ok && childFolder("", "a") == "a" && childFolder("a/", "b") == "a/b" && childFolder("/", "srv") == "/srv"
+            && parentFolder("a/b") == "a" && parentFolder("a") == "" && parentFolder("/srv") == "/" && parentFolder("/srv/x") == "/srv"
+        print("Mode morceaux / dossiers : \(ok ? "OK" : "ÉCHEC")")
+        return ok
     }
 }

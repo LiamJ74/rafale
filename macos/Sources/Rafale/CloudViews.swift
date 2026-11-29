@@ -232,12 +232,14 @@ struct StorageEditor: View {
     @State private var secret = ""
     @State private var testing = false
     @State private var result: (ok: Bool, text: String)?
+    @State private var browsing = false
 
     private var isNew: Bool { cloud.storage(storage.id) == nil }
     private var valid: Bool {
         switch storage.kind {
         case .s3: return !storage.endpoint.isEmpty && !storage.bucket.isEmpty && !storage.accessKey.isEmpty && !secret.isEmpty
         case .webdav: return !storage.url.isEmpty
+        case .kdrive: return !storage.driveId.isEmpty && storage.driveId.allSatisfy(\.isNumber) && !secret.isEmpty
         default: return !storage.host.isEmpty
         }
     }
@@ -249,6 +251,7 @@ struct StorageEditor: View {
     private var title: String {
         switch storage.kind {
         case .s3: return String(localized: "Stockage S3 compatible")
+        case .kdrive: return String(localized: "kDrive (API Infomaniak)")
         default: return String(localized: "Stockage \(storage.kind.title)")
         }
     }
@@ -267,7 +270,7 @@ struct StorageEditor: View {
                             field("Région", "us-east-1", $storage.region)
                             field("Bucket", "mon-bucket", $storage.bucket)
                         }
-                        field("Préfixe", "rafale/ (facultatif)", $storage.folder)
+                        field("Préfixe", "rafale/ (facultatif)", $storage.folder, browse: true)
                         field("Access key", "AKIA…", $storage.accessKey)
                         secretField("Clé secrète")
                         HStack {
@@ -283,7 +286,15 @@ struct StorageEditor: View {
                         field("URL", "https://cloud.exemple.fr/remote.php/dav/files/moi", $storage.url)
                         field("Utilisateur", "", $storage.user)
                         secretField("Mot de passe")
-                        field("Dossier", "Rafale (facultatif)", $storage.folder)
+                        field("Dossier", "Rafale (facultatif)", $storage.folder, browse: true)
+                    } else if storage.kind == .kdrive {
+                        field("ID du drive", "1234567", $storage.driveId)
+                        Text(String(localized: "Le nombre dans l'adresse de kDrive : ksuite.infomaniak.com/kdrive/app/drive/ID"))
+                            .font(.system(size: 10)).foregroundStyle(Theme.faint)
+                        secretField("Jeton d'API")
+                        Text("Manager Infomaniak → Développeur → Jetons API : créez un jeton avec la portée « kDrive ».")
+                            .font(.system(size: 10)).foregroundStyle(Theme.faint).fixedSize(horizontal: false, vertical: true)
+                        field("Dossier", "Rafale (facultatif)", $storage.folder, browse: true)
                     } else {
                         HStack(spacing: 10) {
                             field("Hôte", "nas.local", $storage.host)
@@ -316,7 +327,7 @@ struct StorageEditor: View {
                                 }
                             }
                         }
-                        field("Dossier", "Rafale ou /chemin/absolu (facultatif)", $storage.folder)
+                        field("Dossier", "Rafale ou /chemin/absolu (facultatif)", $storage.folder, browse: true)
                     }
                     Text("Le secret est rangé dans le Trousseau macOS.").font(.system(size: 10)).foregroundStyle(Theme.faint)
 
@@ -363,8 +374,11 @@ struct StorageEditor: View {
                 Button {
                     testing = true; result = nil
                     Task {
-                        let err = await cloud.test(storage, secret: secret)
-                        result = err.map { (false, $0) } ?? (true, String(localized: "Connexion réussie : écriture et suppression OK"))
+                        let r = await Cloud.test(storage, secret: secret)
+                        if r.error == nil && storage.kind == .webdav { storage.chunkMethod = r.chunkMethod }
+                        let chunks = Cloud.chunkLabel(storage).map { String(localized: "Envoi par morceaux : \($0)") }
+                            ?? String(localized: "Envoi par morceaux : non pris en charge, copie complète")
+                        result = r.error.map { (false, $0) } ?? (true, String(localized: "Connexion réussie : écriture et suppression OK") + "\n" + chunks)
                         testing = false
                     }
                 } label: {
@@ -385,10 +399,18 @@ struct StorageEditor: View {
         .onAppear { secret = storage.secret }
     }
 
-    private func field(_ label: LocalizedStringKey, _ prompt: LocalizedStringKey, _ text: Binding<String>) -> some View {
+    private func field(_ label: LocalizedStringKey, _ prompt: LocalizedStringKey, _ text: Binding<String>, browse: Bool = false) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(label).font(.system(size: 11, weight: .medium)).foregroundStyle(Theme.muted)
-            FieldBox { TextField(prompt, text: text).textFieldStyle(.plain).font(.system(size: 12)) }
+            HStack {
+                FieldBox { TextField(prompt, text: text).textFieldStyle(.plain).font(.system(size: 12)) }
+                if browse {
+                    Button("Parcourir") { browsing = true }.buttonStyle(SecondaryButtonStyle()).disabled(!valid)
+                        .popover(isPresented: $browsing) {
+                            FolderBrowser(storage: storage, start: storage.folder, secret: secret) { storage.folder = $0; browsing = false }
+                        }
+                }
+            }
         }
     }
 
@@ -432,6 +454,70 @@ struct DestinationPicker: View {
             }
         }
         .labelsHidden()
+    }
+}
+
+// MARK: - navigateur de dossiers distants
+
+/// Parcourt les dossiers d'un stockage (même non enregistré : `secret`) ; `pick` reçoit le chemin choisi.
+struct FolderBrowser: View {
+    let storage: CloudStorage
+    let secret: String?
+    let pick: (String) -> Void
+    @State private var path: String
+    @State private var dirs: [String]?
+    @State private var error: String?
+
+    init(storage: CloudStorage, start: String, secret: String? = nil, pick: @escaping (String) -> Void) {
+        self.storage = storage; self.secret = secret; self.pick = pick
+        _path = State(initialValue: CloudStorage.cleanFolder(start))
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Choisir un dossier").font(.system(size: 14, weight: .bold))
+            HStack(spacing: 8) {
+                StorageGlyph(kind: storage.kind)
+                Text("\(storage.displayName) / \(path.isEmpty ? String(localized: "Racine") : path)")
+                    .font(.system(size: 12)).foregroundStyle(Theme.muted).lineLimit(2).truncationMode(.middle)
+            }
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    if !path.isEmpty && path != "/" { row("arrow.up", String(localized: "Dossier parent")) { path = parentFolder(path) } }
+                    if let error {
+                        Text(error).font(.system(size: 12)).foregroundStyle(Theme.danger).padding(.vertical, 10)
+                    } else if let d = dirs {
+                        if d.isEmpty { Text("Aucun sous-dossier").font(.system(size: 12)).foregroundStyle(Theme.faint).padding(.vertical, 10) }
+                        ForEach(d, id: \.self) { n in row("folder.fill", n) { path = childFolder(path, n) } }
+                    } else {
+                        ProgressView().controlSize(.small).frame(maxWidth: .infinity).padding(20)
+                    }
+                }
+            }
+            .frame(height: 260)
+            HStack {
+                Spacer()
+                Button("Choisir ce dossier") { pick(path) }.buttonStyle(PrimaryButtonStyle())
+            }
+        }
+        .padding(14).frame(width: 340)
+        .task(id: path) {
+            dirs = nil; error = nil
+            do { dirs = try await Cloud.dirs(storage, path, secret: secret) } catch { self.error = error.localizedDescription }
+        }
+    }
+
+    private func row(_ icon: String, _ text: String, _ action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 10) {
+                Image(systemName: icon).font(.system(size: 12)).foregroundStyle(Theme.accent).frame(width: 16)
+                Text(text).font(.system(size: 13)).lineLimit(1).truncationMode(.middle)
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right").font(.system(size: 10)).foregroundStyle(Theme.faint)
+            }
+            .padding(.horizontal, 6).padding(.vertical, 7).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 }
 

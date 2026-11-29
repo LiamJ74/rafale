@@ -171,6 +171,7 @@ final class Store: ObservableObject {
         Task {
             guard await aria.waitReady() else { fatal = String(localized: "aria2 ne répond pas"); return }
             ready = true
+            Chunker.shared.load()
             let p = pending; pending = []
             for r in p { await add(r) }
             timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { _ in
@@ -226,14 +227,19 @@ final class Store: ObservableObject {
         if jobs.contains(where: { $0.url == url && ["active", "waiting", "paused"].contains($0.status) }) { return }
 
         var r = r
+        let target = directTarget(r)        // avant de remplacer r.dir par le dossier tampon
         if let dir = directDir(r) { r.dir = dir }
         if r.kind == "hls" || url.lowercased().contains(".m3u8") { startHLS(r, url: url); return }
 
-        var headers: [String] = []
-        if let c = r.cookies, !c.isEmpty { headers.append("Cookie: \(c)") }
-        if let ref = r.referrer, !ref.isEmpty { headers.append("Referer: \(ref)") }
-        if let ua = r.userAgent, !ua.isEmpty { headers.append("User-Agent: \(ua)") }
+        var h: [String: String] = [:]
+        if let c = r.cookies, !c.isEmpty { h["Cookie"] = c }
+        if let ref = r.referrer, !ref.isEmpty { h["Referer"] = ref }
+        if let ua = r.userAgent, !ua.isEmpty { h["User-Agent"] = ua }
+        let headers = h.sorted { $0.key < $1.key }.map { "\($0.key): \($0.value)" }
         let n = r.connections ?? settings.connections
+        // gros fichier vers un stockage : morceaux de 1 Gio téléchargés, envoyés puis effacés un par un
+        if !url.hasPrefix("magnet:"), let s = target,
+           await Chunker.shared.add(r, url: url, storage: s, headers: h, connections: n) { await poll(); return }
         var opts: [String: Any] = [
             "dir": r.dir ?? settings.defaultDir,
             "split": "\(n)",
@@ -255,9 +261,12 @@ final class Store: ObservableObject {
 
     /// Dossier tampon si la requête (ou la destination par défaut) vise un stockage direct.
     private func directDir(_ r: AddRequest) -> String? {
+        directTarget(r).map { Cloud.shared.directDir($0, folder: r.remoteFolder) }
+    }
+    private func directTarget(_ r: AddRequest) -> CloudStorage? {
         let id = r.storage ?? (r.dir == nil ? settings.defaultStorage : "")
         guard let uuid = UUID(uuidString: id), let s = Cloud.shared.storage(uuid), s.direct else { return nil }
-        return Cloud.shared.directDir(s, folder: r.remoteFolder)
+        return s
     }
 
     /// Fin d'un téléchargement : historique, notification, puis envoi (direct ou automatique).
@@ -289,9 +298,11 @@ final class Store: ObservableObject {
 
     func pause(_ j: Job) async {
         if j.isHLS { return }
+        if j.id.hasPrefix("chunk-") { Chunker.shared.pause(j); return await poll() }
         _ = try? await aria.call("aria2.pause", [j.id]); await poll()
     }
     func resume(_ j: Job) async {
+        if j.id.hasPrefix("chunk-") { Chunker.shared.resume(j); return await poll() }
         _ = try? await aria.call("aria2.unpause", [j.id]); await poll()
     }
 
@@ -316,6 +327,7 @@ final class Store: ObservableObject {
         await poll()
     }
     func retry(_ j: Job) async {
+        if j.id.hasPrefix("chunk-") { Chunker.shared.resume(j); return await poll() }
         // aria2 ne relance pas un téléchargement en erreur : on le recrée, le fichier .aria2 permet la reprise
         let headers = headersByGid[j.id] ?? []
         _ = try? await aria.call("aria2.removeDownloadResult", [j.id])
@@ -333,6 +345,7 @@ final class Store: ObservableObject {
             if deleteFile { try? FileManager.default.removeItem(atPath: j.path) }
             return
         }
+        if j.id.hasPrefix("chunk-") { Chunker.shared.remove(j); return await poll() }
         if ["active", "waiting", "paused"].contains(j.status) {
             _ = try? await aria.call("aria2.forceRemove", [j.id])
             try? await Task.sleep(nanoseconds: 300_000_000)
@@ -344,8 +357,8 @@ final class Store: ObservableObject {
         }
         await poll()
     }
-    func pauseAll() async { _ = try? await aria.call("aria2.pauseAll"); await poll() }
-    func resumeAll() async { _ = try? await aria.call("aria2.unpauseAll"); await poll() }
+    func pauseAll() async { Chunker.shared.pauseAll(); _ = try? await aria.call("aria2.pauseAll"); await poll() }
+    func resumeAll() async { Chunker.shared.resumeAll(); _ = try? await aria.call("aria2.unpauseAll"); await poll() }
 
     func clearHistory() { history = []; saveHistory() }
     func forget(_ f: Finished, trash: Bool = false) {
@@ -395,7 +408,7 @@ final class Store: ObservableObject {
                 }
                 list.append(j)
             }
-            list += hls.values.map { $0.1 }.map(refreshHLS)
+            list += hls.values.map { $0.1 }.map(refreshHLS) + Chunker.shared.asJobs
             if list != jobs { jobs = list }
         } catch {}
     }

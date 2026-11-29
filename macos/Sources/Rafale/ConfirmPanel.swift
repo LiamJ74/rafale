@@ -42,6 +42,7 @@ struct ConfirmView: View {
     @State private var dir = ""
     @State private var dest = ""          // "" = dossier local, sinon id d'un stockage direct
     @State private var folder = ""        // dossier distant (pré-rempli avec celui du stockage)
+    @State private var browsing = false
     @ObservedObject private var cloud = Cloud.shared
 
     private var ext: String { (name as NSString).pathExtension.uppercased() }
@@ -89,6 +90,11 @@ struct ConfirmView: View {
                                     .font(.system(size: 12)).help("Dossier dans le stockage")
                             }
                         }
+                        Button { browsing = true } label: { Image(systemName: "folder.badge.gearshape") }
+                            .buttonStyle(SecondaryButtonStyle()).help("Parcourir")
+                            .popover(isPresented: $browsing) {
+                                FolderBrowser(storage: s, start: folder) { folder = $0; browsing = false }
+                            }
                     } else {
                         FieldBox {
                             HStack(spacing: 8) {
