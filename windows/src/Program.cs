@@ -16,7 +16,9 @@ namespace Rafale;
 static class Program
 {
     public const string AppId = "com.LiamJ74.rafale";
-    static readonly string pipeName = $"{AppId}.{Environment.UserName}";
+    /// RAFALE_SUPPORT_DIR (tests, démos) : instance à part, sans toucher aux associations de fichiers ni à l'instance normale.
+    static readonly bool isolated = Environment.GetEnvironmentVariable("RAFALE_SUPPORT_DIR") is { Length: > 0 };
+    static readonly string pipeName = $"{AppId}.{Environment.UserName}" + (isolated ? ".test" : "");
     static Mutex? mutex;
     static WF.NotifyIcon? tray;
     public static App? AppInstance;
@@ -35,18 +37,18 @@ static class Program
             return NativeHost.Run();
 
         // vérifications en ligne de commande (tests) : rien d'interactif, résultat sur stdout
-        if (args.Length > 0 && args[0] is "--selftest" or "--cloud-test" or "--cloud-check" or "--cloud-delete")
+        if (args.Length > 0 && args[0] is "--selftest" or "--cloud-test" or "--cloud-check" or "--cloud-delete" or "--cloud-dirs" or "--cloud-direct")
             return CloudCheck.Run(args).GetAwaiter().GetResult();
 
         SetCurrentProcessExplicitAppUserModelID(AppId);
 
         // Instance unique : la seconde transmet ses arguments à la première puis s'arrête.
-        mutex = new Mutex(true, $@"Local\{AppId}", out bool first);
+        mutex = new Mutex(true, $@"Local\{AppId}" + (isolated ? ".test" : ""), out bool first);
         if (!first)
             return Forward(args.Length > 0 ? args : [""]) ? 0 : 1;
         if (args.Contains("--quit")) return 0;   // rien à quitter
 
-        Integration.Register();
+        if (!isolated) Integration.Register();
 
         var app = new App();
         AppInstance = app;
@@ -213,7 +215,8 @@ static class NativeHost
 
 /// `Rafale.exe --cloud-check <stockage.json> <fichier>` envoie le fichier et affiche le lien ;
 /// `--cloud-delete <stockage.json> <clé>` le supprime ; `--cloud-test <stockage.json>` = bouton « Tester la connexion » ;
-/// `--selftest` vérifie SigV4. Secret lu dans RAFALE_SECRET (jamais en argument).
+/// `--cloud-dirs <stockage.json> [dossier]` liste les sous-dossiers ; `--cloud-direct <stockage.json> <url> [taille de morceau]`
+/// fait un téléchargement direct par morceaux (tampon dans %TEMP%) ; `--selftest` vérifie SigV4. Secret lu dans RAFALE_SECRET (jamais en argument).
 static class CloudCheck
 {
     public static async Task<int> Run(string[] args)
@@ -232,6 +235,19 @@ static class CloudCheck
                     var err = await Cloud.Test(s, secret);
                     o.WriteLine(err ?? "OK : écriture et suppression");
                     return err == null ? 0 : 1;
+                case "--cloud-dirs":
+                    o.WriteLine("dossiers : " + string.Join(" | ", await Cloud.Dirs(s, args.Length > 2 ? args[2] : s.Folder, secret)));
+                    return 0;
+                case "--cloud-direct":
+                    var (total, ranges, name) = await Chunked.Probe(args[2], [], CancellationToken.None);
+                    o.WriteLine($"sonde : {total} octets, plages {ranges}, nom {name}, morceaux {Cloud.ChunkLabel(s) ?? "non"}");
+                    var job = new ChunkJob { Url = args[2], Name = name ?? "download", Key = s.Key(name ?? "download"), Total = total };
+                    var buf = Path.Combine(Path.GetTempPath(), "rafale-direct-" + job.Id.ToString("N")[..8], job.Name);
+                    var t0 = Stopwatch.StartNew();
+                    await Chunked.Run(job, b, buf, () => o.WriteLine($"morceau confirmé : {job.Resume.Offset}/{total}, tampon {(File.Exists(buf) ? new FileInfo(buf).Length : 0)} octets"),
+                        CancellationToken.None, args.Length > 3 ? long.Parse(args[3]) : Chunked.Size);
+                    o.WriteLine($"envoyé : {job.Key} ({t0.Elapsed.TotalSeconds:0.0} s), tampon restant : {Directory.Exists(Path.GetDirectoryName(buf))}");
+                    return 0;
                 case "--cloud-delete":
                     await b.Delete(args[2]);
                     o.WriteLine("supprimé : " + args[2]);

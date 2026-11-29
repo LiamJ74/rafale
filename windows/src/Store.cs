@@ -8,6 +8,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Threading;
 
@@ -41,13 +42,19 @@ sealed class Store
         Directory.CreateDirectory(d);
         return d;
     }
-    /// Dossier tampon des téléchargements envoyés directement vers un stockage.
-    public static readonly string BufferRoot = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Rafale", "Tampon");
+    /// Dossier tampon des téléchargements envoyés directement vers un stockage (dans le dossier de données de test s'il y en a un).
+    public static readonly string BufferRoot = Environment.GetEnvironmentVariable("RAFALE_SUPPORT_DIR") is { Length: > 0 } ? Path.Combine(Support, "Tampon")
+        : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Rafale", "Tampon");
     static string SettingsPath => Path.Combine(Support, "settings.json");
     static string DirectPath => Path.Combine(Support, "direct.json");
     /// gid aria2 → stockage de destination (survit au redémarrage, comme la session aria2).
     Dictionary<string, Guid> direct = [];
     static string HistoryPath => Path.Combine(Support, "history.json");
+    /// Téléchargements directs par morceaux (hors aria2) : état de reprise, survit au redémarrage.
+    static string ChunksPath => Path.Combine(Support, "chunked.json");
+    List<ChunkJob> chunks = [];
+    readonly Dictionary<Guid, (CancellationTokenSource cts, Task task)> chunkRuns = [];
+    readonly Dictionary<Guid, long> chunkSeen = [];
     static readonly JsonSerializerOptions json = new() { PropertyNameCaseInsensitive = true, WriteIndented = true };
 
     // MARK: cycle de vie
@@ -57,6 +64,8 @@ sealed class Store
         try { Settings = JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(SettingsPath), json) ?? new(); } catch { }
         try { History = JsonSerializer.Deserialize<List<Finished>>(File.ReadAllText(HistoryPath), json) ?? []; } catch { }
         try { direct = JsonSerializer.Deserialize<Dictionary<string, Guid>>(File.ReadAllText(DirectPath), json) ?? []; } catch { }
+        try { chunks = JsonSerializer.Deserialize<List<ChunkJob>>(File.ReadAllText(ChunksPath), json) ?? []; } catch { }
+        foreach (var c in chunks) c.Done = c.Resume.Offset;
         try
         {
             Directory.CreateDirectory(Settings.DefaultDir);
@@ -67,6 +76,7 @@ sealed class Store
         ready = true;
         var p = pending.ToList(); pending.Clear();
         foreach (var r in p) await Add(r);
+        foreach (var c in chunks.Where(c => c.Status == "active").ToList()) RunChunk(c);   // reprise après redémarrage, comme la session aria2
         timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         timer.Tick += async (_, _) =>
         {
@@ -147,6 +157,20 @@ sealed class Store
         var n = Math.Clamp(r.Connections ?? Settings.Connections, 1, 16);
         // « télécharger directement dans le stockage » : aria2 écrit dans un dossier tampon, l'envoi suit
         var target = Guid.TryParse(r.Storage, out var sid) ? Cloud.Shared.Storage(sid) : null;
+        if (target != null && !torrentFile && !url.StartsWith("magnet:"))
+        {
+            // plages HTTP + taille connue + stockage compatible : morceaux de 1 Gio téléchargés, envoyés puis effacés un par un
+            try
+            {
+                using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+                var (total, ranges, name) = await Chunked.Probe(url, headers, cts.Token);
+                if (ranges && total > 0 && await Cloud.Shared.Chunkable(target))
+                    return StartChunked(r, url, headers, target, total, SafeName(!string.IsNullOrEmpty(r.Filename) ? r.Filename : name ?? "download"), n);
+                if (total > 0) Chunked.NeedSpace(BufferRoot, total);   // copie complète : tout le fichier doit tenir dans le tampon
+            }
+            catch (CloudException e) { Notify(L10n.T("Ajout impossible"), e.Message); return null; }
+            catch { }   // sonde impossible : aria2 essaiera (et dira pourquoi)
+        }
         var opts = new Dictionary<string, object>
         {
             ["dir"] = target != null ? BufferDir(target, r.RemoteFolder) : r.Dir ?? Settings.DefaultDir,
@@ -173,6 +197,76 @@ sealed class Store
         catch (Exception e) { Notify(L10n.T(torrentFile ? "Torrent illisible" : "Ajout impossible"), e.Message); }
         await Poll();
         return id;
+    }
+
+    string StartChunked(AddRequest r, string url, List<string> headers, CloudStorage s, long total, string name, int n)
+    {
+        var j = new ChunkJob { Url = url, Name = name, Headers = headers, StorageId = s.Id, Key = CloudStorage.Key(r.RemoteFolder ?? s.Folder, name),
+                               Total = total, Connections = n, Status = r.Paused == true ? "paused" : "active" };
+        chunks.Add(j);
+        SaveChunks();
+        if (j.Status == "active") RunChunk(j);
+        _ = Poll();
+        return "ch-" + j.Id;
+    }
+
+    static string ChunkFile(ChunkJob j) => Path.Combine(BufferRoot, j.Id.ToString("N")[..8], SafeName(j.Name));
+    ChunkJob? ChunkOf(Job j) => j.Id.StartsWith("ch-") ? chunks.FirstOrDefault(c => "ch-" + c.Id == j.Id) : null;
+
+    async void RunChunk(ChunkJob j)
+    {
+        if (chunkRuns.TryGetValue(j.Id, out var prev))
+        {
+            if (!prev.cts.IsCancellationRequested) return;   // déjà en cours
+            try { await prev.task; } catch { }                // pause puis reprise rapide : on attend la fin de l'ancien essai
+        }
+        if (!chunks.Contains(j)) return;
+        if (Cloud.Shared.Storage(j.StorageId) is not { } s) { j.Status = "error"; j.Error = L10n.T("Stockage supprimé"); SaveChunks(); return; }
+        var cts = new CancellationTokenSource();
+        var ui = SynchronizationContext.Current!;
+        var b = Backends.For(s);
+        var task = Task.Run(() => Chunked.Run(j, b, ChunkFile(j), () => ui.Send(_ => SaveChunks(), null), cts.Token));
+        chunkRuns[j.Id] = (cts, task);
+        j.Status = "active"; j.Error = null;
+        SaveChunks();
+        try
+        {
+            await task;
+            chunks.Remove(j);
+            SaveChunks();
+            History.Insert(0, new Finished { Name = j.Name, Url = j.Url, Path = ChunkFile(j), Size = j.Total, Remote = s.DisplayName });
+            SaveHistory();
+            Cloud.Shared.DirectDone(j.Name, s, j.Key, j.Total);
+        }
+        catch (Exception e) when (!cts.IsCancellationRequested)
+        {
+            j.Status = "error"; j.Error = Cloud.Describe(e);
+            SaveChunks();
+            Notify(L10n.T("Échec : %@", j.Name), j.Error);
+        }
+        catch { }   // pause ou suppression
+        finally
+        {
+            if (chunkRuns.TryGetValue(j.Id, out var cur) && cur.cts == cts) chunkRuns.Remove(j.Id);
+            await Poll();
+        }
+    }
+
+    void StopChunk(ChunkJob c, string status)
+    {
+        c.Status = status;
+        if (chunkRuns.TryGetValue(c.Id, out var run)) run.cts.Cancel();
+        SaveChunks();
+    }
+
+    Job ChunkView(ChunkJob c)
+    {
+        var done = Interlocked.Read(ref c.Done);
+        var speed = c.Status == "active" ? Math.Max(0, done - chunkSeen.GetValueOrDefault(c.Id, done)) : 0;
+        chunkSeen[c.Id] = done;
+        var file = ChunkFile(c);
+        return new Job { Id = "ch-" + c.Id, Name = c.Name, Url = c.Url, Dir = Path.GetDirectoryName(file)!, Path = file, Total = c.Total, Done = done,
+                         Speed = speed, Connections = c.Status == "active" ? c.Connections : 0, Status = c.Status, Error = c.Error };
     }
 
     /// Tampon : BufferRoot\<aléa>[\=<dossier distant encodé>] ; le dossier distant choisi survit ainsi au redémarrage (comme la session aria2).
@@ -206,6 +300,7 @@ sealed class Store
 
     public async Task Pause(Job j)
     {
+        if (ChunkOf(j) is { } c) { StopChunk(c, "paused"); await Poll(); return; }
         if (j.IsHLS) return;
         try { await aria.Call("aria2.pause", j.Id); } catch { }
         await Poll();
@@ -213,12 +308,14 @@ sealed class Store
 
     public async Task Resume(Job j)
     {
+        if (ChunkOf(j) is { } c) { RunChunk(c); await Poll(); return; }
         try { await aria.Call("aria2.unpause", j.Id); } catch { }
         await Poll();
     }
 
     public async Task Retry(Job j)
     {
+        if (ChunkOf(j) is { } c) { RunChunk(c); await Poll(); return; }
         // aria2 ne relance pas un téléchargement en erreur : on le recrée, le fichier .aria2 permet la reprise
         var headers = headersByGid.GetValueOrDefault(j.Id) ?? [];
         try { await aria.Call("aria2.removeDownloadResult", j.Id); } catch { }
@@ -238,6 +335,18 @@ sealed class Store
 
     public async Task Remove(Job j, bool deleteFile)
     {
+        if (ChunkOf(j) is { } c)
+        {
+            // le tampon n'est jamais gardé ; côté serveur, abandon de l'envoi à moitié (parties S3, fichier partiel)
+            StopChunk(c, "paused");
+            chunks.Remove(c);
+            SaveChunks();
+            if (chunkRuns.TryGetValue(c.Id, out var run)) try { await run.task; } catch { }
+            if (Cloud.Shared.Storage(c.StorageId) is { } s) _ = Task.Run(() => Backends.For(s).Abort(c.Key, c.Resume));
+            try { Directory.Delete(Path.GetDirectoryName(ChunkFile(c))!, true); } catch { }
+            await Poll();
+            return;
+        }
         if (j.IsHLS)
         {
             if (hls.Remove(j.Id, out var h)) try { h.proc.Kill(); } catch { }
@@ -261,8 +370,19 @@ sealed class Store
         await Poll();
     }
 
-    public async Task PauseAll() { try { await aria.Call("aria2.pauseAll"); } catch { } await Poll(); }
-    public async Task ResumeAll() { try { await aria.Call("aria2.unpauseAll"); } catch { } await Poll(); }
+    public async Task PauseAll()
+    {
+        foreach (var c in chunks.Where(c => c.Status == "active")) StopChunk(c, "paused");
+        try { await aria.Call("aria2.pauseAll"); } catch { }
+        await Poll();
+    }
+
+    public async Task ResumeAll()
+    {
+        foreach (var c in chunks.Where(c => c.Status == "paused").ToList()) RunChunk(c);
+        try { await aria.Call("aria2.unpauseAll"); } catch { }
+        await Poll();
+    }
 
     public void ClearHistory() { History = []; SaveHistory(); }
     public void Forget(Finished f) { History.RemoveAll(x => x.Id == f.Id); SaveHistory(); }
@@ -319,6 +439,7 @@ sealed class Store
                 list.Add(j);
             }
             list.AddRange(hls.Keys.ToList().Select(RefreshHLS));
+            list.AddRange(chunks.Select(ChunkView));
             Jobs = list;
         }
         catch { }
@@ -515,6 +636,7 @@ sealed class Store
 
     // MARK: persistance / réglages / notifs
 
+    void SaveChunks() { try { File.WriteAllText(ChunksPath, JsonSerializer.Serialize(chunks, json)); } catch { } }
     void SaveDirect() { try { File.WriteAllText(DirectPath, JsonSerializer.Serialize(direct)); } catch { } }
 
     public void SaveHistory()

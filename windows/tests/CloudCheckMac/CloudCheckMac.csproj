@@ -1,5 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- Teste les clients de stockage depuis le Mac, sans WPF. Arguments : stockage.json [fichier] [delete] ; secret dans RAFALE_SECRET. -->
+  <!-- Teste les clients de stockage depuis le Mac, sans WPF. Arguments : stockage.json [fichier] [delete] ; secret dans RAFALE_SECRET. Tests : voir Tests.cs. -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <TargetFramework>net10.0</TargetFramework>
@@ -10,7 +10,7 @@
   <ItemGroup>
     <Compile Include="../../src/SigV4.cs" />
     <Compile Include="../../src/Cloud.cs" />
-    <PackageReference Include="SSH.NET" Version="2025.1.0" />
+    <PackageReference Include="SSH.NET" Version="2026.0.1" />
     <PackageReference Include="FluentFTP" Version="54.2.1" />
     <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="9.0.0" />
   </ItemGroup>

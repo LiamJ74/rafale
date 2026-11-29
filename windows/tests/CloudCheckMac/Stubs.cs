@@ -16,3 +16,4 @@ static class L10n
     public static string T(string k, params object[] a) { int i = 0; return Regex.Replace(k, "%@|%lld", _ => i < a.Length ? $"{a[i++]}" : ""); }
 }
 public sealed class Finished { public string Name = "", Path = ""; }
+static class Fmt { public static string Bytes(long b) => $"{b} o"; }

@@ -50,7 +50,7 @@ public partial class SettingsWindow : Window
         RemoveModeBox.ItemsSource = new[] { L10n.T("Demander"), L10n.T("Garder le fichier"), L10n.T("Supprimer le fichier") };
         RemoveModeBox.SelectedIndex = Array.IndexOf(removeModes, s.RemoveMode) is var rm and >= 0 ? rm : 0;
         foreach (var (kind, label) in new[] { (StorageKind.S3, "Ajouter S3"), (StorageKind.WebDav, "Ajouter WebDAV"), (StorageKind.Ftp, "Ajouter FTP"),
-                                              (StorageKind.Sftp, "Ajouter SFTP"), (StorageKind.Scp, "Ajouter SCP") })
+                                              (StorageKind.Sftp, "Ajouter SFTP"), (StorageKind.Scp, "Ajouter SCP"), (StorageKind.KDrive, "Ajouter kDrive") })
         {
             var b = new Button { Content = "+  " + L10n.T(label), Margin = new Thickness(0, 0, 8, 8) };
             b.SetResourceReference(StyleProperty, "Secondary");

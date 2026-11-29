@@ -41,7 +41,10 @@
                     <TextBlock Text="{local:T Destination}" FontSize="12" Foreground="{DynamicResource Muted}" VerticalAlignment="Center"/>
                 </DockPanel>
                 <DockPanel x:Name="RemoteRow" Margin="0,14,0,0" Visibility="Collapsed">
-                    <TextBox x:Name="RemoteBox" DockPanel.Dock="Right" Width="300" AutomationProperties.Name="{local:T 'Dossier dans le stockage'}"/>
+                    <Button DockPanel.Dock="Right" Style="{StaticResource Secondary}" ToolTip="{local:T Parcourir}" AutomationProperties.Name="{local:T Parcourir}" Click="Browse_Click" Margin="8,0,0,0">
+                        <TextBlock Style="{StaticResource Icon}" Text="&#xE8B7;" Margin="0,2"/>
+                    </Button>
+                    <TextBox x:Name="RemoteBox" DockPanel.Dock="Right" Width="256" AutomationProperties.Name="{local:T 'Dossier dans le stockage'}"/>
                     <TextBlock Text="{local:T 'Dossier dans le stockage'}" FontSize="12" Foreground="{DynamicResource Muted}" VerticalAlignment="Center"/>
                 </DockPanel>
                 <DockPanel x:Name="FolderRow" Margin="0,14,0,0">

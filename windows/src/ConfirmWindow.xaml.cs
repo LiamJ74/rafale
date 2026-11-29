@@ -72,6 +72,11 @@ public partial class ConfirmWindow : Window
         RemoteBox.Text = t?.Folder ?? "";     // pré-rempli avec le dossier du stockage
     }
 
+    void Browse_Click(object s, RoutedEventArgs e)
+    {
+        if (Destinations.Selected(Dest) is { } t && FolderBrowser.Pick(t, t.Secret, RemoteBox.Text, this) is string p) RemoteBox.Text = p;
+    }
+
     void ChangeDir_Click(object s, RoutedEventArgs e)
     {
         if (Dialogs.ChooseFolder(dir, this) is string d) { dir = d; DirText.Text = d; }

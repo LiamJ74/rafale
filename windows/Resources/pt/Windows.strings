@@ -57,3 +57,22 @@
 "Désactivé : les liens capturés partent aussitôt, avec un simple avis pour annuler." = "Desativado: as ligações capturadas começam logo, com um aviso para cancelar.";
 "Téléchargement lancé" = "Transferência iniciada";
 "Dossier dans le stockage" = "Pasta no armazenamento";
+
+/* kDrive, navigateur de dossiers, téléchargement direct par morceaux */
+"kDrive (API Infomaniak)" = "kDrive (API da Infomaniak)";
+"Ajouter kDrive" = "Adicionar kDrive";
+"ID du drive" = "ID do drive";
+"Le nombre dans l'adresse de kDrive : ksuite.infomaniak.com/kdrive/app/drive/ID" = "O número no endereço do kDrive: ksuite.infomaniak.com/kdrive/app/drive/ID";
+"Jeton d'API" = "Token de API";
+"Manager Infomaniak → Développeur → Jetons API : créez un jeton avec la portée « kDrive »." = "Manager da Infomaniak → Programador → Tokens de API: crie um token com o âmbito «kDrive».";
+"ID du drive invalide" = "ID do drive inválido";
+"Parcourir" = "Procurar";
+"Choisir un dossier" = "Escolher uma pasta";
+"Racine" = "Raiz";
+"Aucun sous-dossier" = "Sem subpastas";
+"Choisir ce dossier" = "Escolher esta pasta";
+"Dossier parent" = "Pasta acima";
+"Envoi par morceaux : %@" = "Envio por partes: %@";
+"Envoi par morceaux : non pris en charge, copie complète" = "Envio por partes: não suportado, cópia completa";
+"Espace insuffisant : il faut %@ de libre (%@ disponibles)" = "Espaço insuficiente: são precisos %@ livres (%@ disponíveis)";
+"Envoi interrompu côté serveur : à reprendre depuis le début" = "Envio perdido no servidor: é preciso recomeçar";

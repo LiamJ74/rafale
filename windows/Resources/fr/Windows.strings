@@ -63,3 +63,22 @@
 "Désactivé : les liens capturés partent aussitôt, avec un simple avis pour annuler." = "Désactivé : les liens capturés partent aussitôt, avec un simple avis pour annuler.";
 "Téléchargement lancé" = "Téléchargement lancé";
 "Dossier dans le stockage" = "Dossier dans le stockage";
+
+/* kDrive, navigateur de dossiers, téléchargement direct par morceaux */
+"kDrive (API Infomaniak)" = "kDrive (API Infomaniak)";
+"Ajouter kDrive" = "Ajouter kDrive";
+"ID du drive" = "ID du drive";
+"Le nombre dans l'adresse de kDrive : ksuite.infomaniak.com/kdrive/app/drive/ID" = "Le nombre dans l'adresse de kDrive : ksuite.infomaniak.com/kdrive/app/drive/ID";
+"Jeton d'API" = "Jeton d'API";
+"Manager Infomaniak → Développeur → Jetons API : créez un jeton avec la portée « kDrive »." = "Manager Infomaniak → Développeur → Jetons API : créez un jeton avec la portée « kDrive ».";
+"ID du drive invalide" = "ID du drive invalide";
+"Parcourir" = "Parcourir";
+"Choisir un dossier" = "Choisir un dossier";
+"Racine" = "Racine";
+"Aucun sous-dossier" = "Aucun sous-dossier";
+"Choisir ce dossier" = "Choisir ce dossier";
+"Dossier parent" = "Dossier parent";
+"Envoi par morceaux : %@" = "Envoi par morceaux : %@";
+"Envoi par morceaux : non pris en charge, copie complète" = "Envoi par morceaux : non pris en charge, copie complète";
+"Espace insuffisant : il faut %@ de libre (%@ disponibles)" = "Espace insuffisant : il faut %@ de libre (%@ disponibles)";
+"Envoi interrompu côté serveur : à reprendre depuis le début" = "Envoi interrompu côté serveur : à reprendre depuis le début";
