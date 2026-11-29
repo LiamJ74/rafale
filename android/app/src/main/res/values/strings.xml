@@ -260,6 +260,17 @@
     <string name="kind_ftp">FTP / FTPS</string>
     <string name="kind_sftp">SFTP (SSH)</string>
     <string name="kind_scp">SCP (SSH)</string>
+    <string name="kind_kdrive">kDrive (API Infomaniak)</string>
+    <string name="f_drive_id">ID du drive</string>
+    <string name="f_drive_id_hint">Le nombre dans l\'adresse de kDrive : ksuite.infomaniak.com/kdrive/app/drive/<b>ID</b></string>
+    <string name="f_api_token">Jeton d\'API</string>
+    <string name="f_api_token_hint">Manager Infomaniak → Développeur → Jetons API : créez un jeton avec la portée « kDrive ».</string>
+    <string name="browse">Parcourir</string>
+    <string name="browse_title">Choisir un dossier</string>
+    <string name="browse_root">Racine</string>
+    <string name="browse_empty">Aucun sous-dossier</string>
+    <string name="browse_pick">Choisir ce dossier</string>
+    <string name="browse_up">Dossier parent</string>
     <string name="mode_manual">Manuel</string>
     <string name="mode_auto">Envoi automatique</string>
     <string name="mode_direct">Télécharger directement</string>

@@ -107,14 +107,14 @@ fun Storage.toJson(): JSONObject = JSONObject().put("id", id).put("name", name).
     .put("pathStyle", pathStyle).put("url", url).put("host", host).put("port", port).put("tls", tls)
     .put("user", user).put("folder", folder).put("mode", mode.name)
     .put("autoCategories", JSONArray(autoCategories.toList())).put("deleteLocal", deleteLocal).put("hostKey", hostKey)
-    .put("chunkMethod", chunkMethod)
+    .put("chunkMethod", chunkMethod).put("driveId", driveId)
 
 fun storageFrom(o: JSONObject): Storage {
     val z = Storage()
     return Storage(o.optString("id", z.id), o.optString("name"),
         runCatching { Kind.valueOf(o.getString("kind")) }.getOrDefault(Kind.S3),
         o.optString("endpoint"), o.optString("region", z.region), o.optString("bucket"), o.optString("accessKey"),
-        o.optBoolean("pathStyle", true), o.optString("url"), o.optString("host"), o.optInt("port"), o.optBoolean("tls"),
+        o.optBoolean("pathStyle", true), o.optString("url"), o.optString("driveId"), o.optString("host"), o.optInt("port"), o.optBoolean("tls"),
         o.optString("user"), o.optString("folder"),
         runCatching { Mode.valueOf(o.getString("mode")) }.getOrDefault(Mode.MANUAL),
         o.optJSONArray("autoCategories")?.let { a -> (0 until a.length()).map { a.getString(it) }.toSet() } ?: emptySet(),
@@ -216,6 +216,7 @@ object Cloud {
         Kind.FTP -> "FTP APPE"
         Kind.SFTP -> "SFTP"
         Kind.SCP -> null
+        Kind.KDRIVE -> "kDrive (sessions)"
         Kind.WEBDAV -> when (s.chunkMethod) {
             WebDavBackend.NEXTCLOUD -> "Nextcloud/ownCloud"
             WebDavBackend.PATCH -> "SabreDAV PATCH"
@@ -233,6 +234,11 @@ object Cloud {
             return m in WebDavBackend.CHUNKED
         }
         return chunkLabel(s) != null
+    }
+
+    /** Sous-dossiers distants de [folder] (navigateur de dossiers). */
+    suspend fun dirs(s: Storage, folder: String, secret: String = Secrets.get(s.id)): List<String> = withContext(Dispatchers.IO) {
+        backend(s, secret) { setHostKey(s.id, it) }.dirs(cleanFolder(folder))
     }
 
     fun backendFor(s: Storage) = backend(s, Secrets.get(s.id)) { setHostKey(s.id, it) }
@@ -359,7 +365,7 @@ object Cloud {
         // FTP : 4xx = refus passager, 5xx = définitif ; HTTP : 429 et 5xx sont passagers ; SSH : codes SFTP définitifs
         is CloudException -> e.reason == Reason.HTTP && when (kind) {
             Kind.FTP -> e.code in 400..499
-            Kind.S3, Kind.WEBDAV -> e.code == 429 || e.code >= 500
+            Kind.S3, Kind.WEBDAV, Kind.KDRIVE -> e.code == 429 || e.code >= 500
             else -> false
         }
         is UnknownHostException -> false

@@ -41,6 +41,7 @@ val Kind.icon: ImageVector get() = when (this) {
     Kind.WEBDAV -> Icons.Rounded.Public
     Kind.FTP -> Icons.Rounded.Dns
     Kind.SFTP, Kind.SCP -> Icons.Rounded.Terminal
+    Kind.KDRIVE -> Icons.Rounded.CloudQueue
 }
 
 @Composable
@@ -141,6 +142,7 @@ private fun kindTitle(k: Kind) = when (k) {
     Kind.FTP -> R.string.kind_ftp
     Kind.SFTP -> R.string.kind_sftp
     Kind.SCP -> R.string.kind_scp
+    Kind.KDRIVE -> R.string.kind_kdrive
 }
 
 @Composable
@@ -282,11 +284,18 @@ fun StorageEditor(initial: Storage, onDismiss: () -> Unit) {
     val valid = when (s.kind) {
         Kind.S3 -> s.endpoint.isNotBlank() && s.bucket.isNotBlank() && s.accessKey.isNotBlank() && secret.isNotEmpty()
         Kind.WEBDAV -> s.url.isNotBlank()
+        Kind.KDRIVE -> s.driveId.isNotBlank() && s.driveId.trim().all(Char::isDigit) && secret.isNotBlank()
         else -> s.host.isNotBlank() && s.user.isNotBlank()
     }
     val okText = stringResource(R.string.cloud_test_ok)
     val chunkNone = stringResource(R.string.cloud_chunk_none)
     val chunkOk = stringResource(R.string.cloud_chunk_ok)
+    var browsing by remember { mutableStateOf(false) }
+    if (browsing) FolderBrowser(s, s.folder, secret, { s = s.copy(folder = it); browsing = false }) { browsing = false }
+    val browse: @Composable () -> Unit = {
+        Icon(Icons.Rounded.FolderOpen, stringResource(R.string.browse), tint = C.accentA,
+            modifier = Modifier.clip(CircleShape).clickable { if (valid) browsing = true }.padding(8.dp))
+    }
 
     ModalBottomSheet(onDismiss, containerColor = C.sheet, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 28.dp).imePadding(),
@@ -305,7 +314,7 @@ fun StorageEditor(initial: Storage, onDismiss: () -> Unit) {
                         Box(Modifier.weight(1f)) { Field(stringResource(R.string.f_region), s.region, "us-east-1") { s = s.copy(region = it) } }
                         Box(Modifier.weight(1f)) { Field(stringResource(R.string.f_bucket), s.bucket, "mon-bucket") { s = s.copy(bucket = it) } }
                     }
-                    Field(stringResource(R.string.f_prefix), s.folder, stringResource(R.string.f_prefix_hint)) { s = s.copy(folder = it) }
+                    Field(stringResource(R.string.f_prefix), s.folder, stringResource(R.string.f_prefix_hint), trailing = browse) { s = s.copy(folder = it) }
                     Field(stringResource(R.string.f_access_key), s.accessKey, "AKIA…") { s = s.copy(accessKey = it) }
                     Field(stringResource(R.string.f_secret_key), secret, "", secret = true) { secret = it }
                     Toggle(stringResource(R.string.f_path_style), stringResource(R.string.f_path_style_hint), s.pathStyle) { s = s.copy(pathStyle = it) }
@@ -314,7 +323,14 @@ fun StorageEditor(initial: Storage, onDismiss: () -> Unit) {
                     Field("URL", s.url, "https://cloud.exemple.fr/remote.php/dav/files/moi", KeyboardType.Uri) { s = s.copy(url = it) }
                     Field(stringResource(R.string.f_user), s.user, "") { s = s.copy(user = it) }
                     Field(stringResource(R.string.f_password), secret, "", secret = true) { secret = it }
-                    Field(stringResource(R.string.f_folder), s.folder, stringResource(R.string.f_folder_hint)) { s = s.copy(folder = it) }
+                    Field(stringResource(R.string.f_folder), s.folder, stringResource(R.string.f_folder_hint), trailing = browse) { s = s.copy(folder = it) }
+                }
+                Kind.KDRIVE -> {
+                    Field(stringResource(R.string.f_drive_id), s.driveId, "1234567", KeyboardType.Number) { s = s.copy(driveId = it.filter(Char::isDigit)) }
+                    Text(stringResource(R.string.f_drive_id_hint), fontSize = 11.sp, color = C.faint)
+                    Field(stringResource(R.string.f_api_token), secret, "", secret = true) { secret = it.trim() }
+                    Text(stringResource(R.string.f_api_token_hint), fontSize = 11.sp, color = C.faint)
+                    Field(stringResource(R.string.f_folder), s.folder, stringResource(R.string.f_folder_hint), trailing = browse) { s = s.copy(folder = it) }
                 }
                 else -> {
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -329,7 +345,7 @@ fun StorageEditor(initial: Storage, onDismiss: () -> Unit) {
                     Field(stringResource(if (s.kind.isSsh) R.string.f_password_or_key else R.string.f_password), secret, "", secret = true,
                         multiline = s.kind.isSsh && secret.startsWith("-----")) { secret = it }
                     if (s.kind.isSsh) Text(stringResource(R.string.f_key_hint), fontSize = 11.sp, color = C.faint)
-                    Field(stringResource(R.string.f_folder), s.folder, stringResource(R.string.f_folder_remote_hint)) { s = s.copy(folder = it) }
+                    Field(stringResource(R.string.f_folder), s.folder, stringResource(R.string.f_folder_remote_hint), trailing = browse) { s = s.copy(folder = it) }
                     if (s.kind == Kind.FTP) Toggle(stringResource(R.string.f_ftps), stringResource(R.string.f_ftps_hint), s.tls) { s = s.copy(tls = it) }
                     if (s.kind.isSsh) {
                         val fp = s.hostKey?.let { runCatching { SshBackend.fingerprint(it) }.getOrNull() }
@@ -408,7 +424,8 @@ fun StorageEditor(initial: Storage, onDismiss: () -> Unit) {
 
 @Composable
 private fun Field(label: String, value: String, placeholder: String, type: KeyboardType = KeyboardType.Text,
-                  secret: Boolean = false, multiline: Boolean = false, onChange: (String) -> Unit) {
+                  secret: Boolean = false, multiline: Boolean = false, trailing: (@Composable () -> Unit)? = null,
+                  onChange: (String) -> Unit) {
     var shown by remember { mutableStateOf(false) }
     OutlinedTextField(value, onChange, Modifier.fillMaxWidth(), label = { Text(label) },
         placeholder = { if (placeholder.isNotEmpty()) Text(placeholder, color = C.faint, maxLines = 1) },
@@ -418,6 +435,63 @@ private fun Field(label: String, value: String, placeholder: String, type: Keybo
         trailingIcon = if (secret && !multiline) { {
             Icon(if (shown) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility, null, tint = C.muted,
                 modifier = Modifier.clip(CircleShape).clickable { shown = !shown }.padding(8.dp))
-        } } else null,
+        } } else trailing,
     )
+}
+
+// MARK: - navigateur de dossiers distants
+
+/** Parcourt les dossiers d'un stockage (même non enregistré : [secret]) ; [onPick] reçoit le chemin choisi. */
+@Composable
+fun FolderBrowser(s: Storage, start: String, secret: String? = null, onPick: (String) -> Unit, onDismiss: () -> Unit) {
+    var path by remember { mutableStateOf(cleanFolder(start)) }
+    var dirs by remember { mutableStateOf<List<String>?>(null) }
+    var error by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(path) {
+        dirs = null; error = null
+        dirs = try { if (secret != null) Cloud.dirs(s, path, secret) else Cloud.dirs(s, path) }
+               catch (e: kotlinx.coroutines.CancellationException) { throw e }
+               catch (e: Exception) { error = Cloud.human(e); emptyList() }
+    }
+    val root = stringResource(R.string.browse_root)
+    AlertDialog(onDismiss, containerColor = C.surface, shape = RoundedCornerShape(22.dp),
+        title = { Text(stringResource(R.string.browse_title), fontSize = 18.sp, fontWeight = FontWeight.Bold) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    StorageGlyph(s.kind, 22)
+                    Spacer(Modifier.width(8.dp))
+                    Text("${s.displayName} / ${path.ifEmpty { root }}", fontSize = 13.sp, color = C.muted, maxLines = 2,
+                        overflow = TextOverflow.MiddleEllipsis)
+                }
+                Spacer(Modifier.height(6.dp))
+                Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
+                    if (path.isNotEmpty() && path != "/") BrowseRow(Icons.Rounded.ArrowUpward, stringResource(R.string.browse_up)) { path = parentFolder(path) }
+                    val d = dirs
+                    when {
+                        d == null -> Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
+                            CircularProgressIndicator(Modifier.size(26.dp), color = C.accentA, strokeWidth = 2.5.dp)
+                        }
+                        error != null -> Text(error!!, color = C.danger, fontSize = 13.sp, modifier = Modifier.padding(vertical = 12.dp))
+                        d.isEmpty() -> Text(stringResource(R.string.browse_empty), color = C.faint, fontSize = 13.sp,
+                            modifier = Modifier.padding(vertical = 12.dp))
+                        else -> d.forEach { n -> BrowseRow(Icons.Rounded.Folder, n) { path = childFolder(path, n) } }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton({ onPick(path) }) { Text(stringResource(R.string.browse_pick), color = C.accentA, fontWeight = FontWeight.SemiBold) } },
+        dismissButton = { TextButton(onDismiss) { Text(stringResource(android.R.string.cancel), color = C.muted) } },
+    )
+}
+
+@Composable
+private fun BrowseRow(icon: ImageVector, text: String, onClick: () -> Unit) {
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(onClick = onClick).padding(horizontal = 8.dp, vertical = 11.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Icon(icon, null, tint = C.accentA, modifier = Modifier.size(20.dp))
+        Spacer(Modifier.width(12.dp))
+        Text(text, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        Icon(Icons.Rounded.ChevronRight, null, tint = C.faint, modifier = Modifier.size(18.dp))
+    }
 }

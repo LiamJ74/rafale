@@ -245,6 +245,17 @@
     <string name="kind_ftp">FTP / FTPS</string>
     <string name="kind_sftp">SFTP (SSH)</string>
     <string name="kind_scp">SCP (SSH)</string>
+    <string name="kind_kdrive">kDrive (API de Infomaniak)</string>
+    <string name="f_drive_id">ID del drive</string>
+    <string name="f_drive_id_hint">El número en la dirección de kDrive: ksuite.infomaniak.com/kdrive/app/drive/<b>ID</b></string>
+    <string name="f_api_token">Token de API</string>
+    <string name="f_api_token_hint">Manager de Infomaniak → Desarrollador → Tokens de API: crea un token con el alcance «kDrive».</string>
+    <string name="browse">Explorar</string>
+    <string name="browse_title">Elegir una carpeta</string>
+    <string name="browse_root">Raíz</string>
+    <string name="browse_empty">Sin subcarpetas</string>
+    <string name="browse_pick">Elegir esta carpeta</string>
+    <string name="browse_up">Carpeta superior</string>
     <string name="mode_manual">Manual</string>
     <string name="mode_auto">Envío automático</string>
     <string name="mode_direct">Descargar directamente</string>

@@ -12,8 +12,8 @@ android {
         applicationId = "com.LiamJ74.rafale"
         minSdk = 31
         targetSdk = 35
-        versionCode = 10
-        versionName = "0.6.4"
+        versionCode = 11
+        versionName = "0.6.5"
     }
 
     buildTypes {
@@ -66,4 +66,5 @@ dependencies {
     implementation("com.github.mwiede:jsch:0.2.20")
 
     testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20240303")
 }

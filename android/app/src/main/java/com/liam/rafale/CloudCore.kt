@@ -31,7 +31,7 @@ import javax.net.ssl.SSLSocket
 import javax.net.ssl.SSLSocketFactory
 
 enum class Kind(val title: String, val defaultPort: Int) {
-    S3("S3", 443), WEBDAV("WebDAV", 443), FTP("FTP", 21), SFTP("SFTP", 22), SCP("SCP", 22);
+    S3("S3", 443), WEBDAV("WebDAV", 443), FTP("FTP", 21), SFTP("SFTP", 22), SCP("SCP", 22), KDRIVE("kDrive", 443);
     val isSsh get() = this == SFTP || this == SCP
     val usesHost get() = this == FTP || isSsh
 }
@@ -52,6 +52,8 @@ data class Storage(
     val pathStyle: Boolean = true,
     // WebDAV
     val url: String = "",
+    // kDrive (API Infomaniak) : ID du drive ; le jeton d'API est le secret
+    val driveId: String = "",
     // FTP / SFTP / SCP
     val host: String = "",
     val port: Int = 0,
@@ -69,6 +71,7 @@ data class Storage(
         when (kind) {
             Kind.S3 -> bucket
             Kind.WEBDAV -> runCatching { URI(url.trim()).host }.getOrNull() ?: url
+            Kind.KDRIVE -> "kDrive $driveId"
             else -> host
         }
     }
@@ -140,6 +143,16 @@ interface Backend {
      */
     fun putChunk(chunk: File, key: String, part: Int, offset: Long, total: Long, resume: Resume, progress: (Long) -> Unit): Unit =
         throw UnsupportedOperationException()
+    /** Sous-dossiers de [folder] (même forme que Storage.folder ; "" = racine), triés. */
+    fun dirs(folder: String): List<String>
+}
+
+/** Dossier enfant / parent d'un chemin distant (garde le « / » initial d'un chemin absolu). */
+fun childFolder(folder: String, name: String) = cleanFolder(if (folder.isEmpty()) name else "${folder.trimEnd('/')}/$name")
+fun parentFolder(folder: String): String {
+    val f = cleanFolder(folder)
+    val p = f.substringBeforeLast('/', "")
+    return if (p.isEmpty() && f.startsWith("/")) "/" else p
 }
 
 fun backend(s: Storage, secret: String, onHostKey: (String) -> Unit = {}): Backend = when (s.kind) {
@@ -147,6 +160,7 @@ fun backend(s: Storage, secret: String, onHostKey: (String) -> Unit = {}): Backe
     Kind.WEBDAV -> WebDavBackend(s, secret)
     Kind.FTP -> FtpBackend(s, secret)
     Kind.SFTP, Kind.SCP -> SshBackend(s, secret, onHostKey)
+    Kind.KDRIVE -> KDriveBackend(s, secret)
 }
 
 // MARK: - signature AWS SigV4
@@ -461,7 +475,17 @@ class S3Backend(
 
     override fun delete(key: String) { req("DELETE", url(key)) }
     override fun link(key: String) = signer.presign(url(key))
+
+    // ponytail: 1re page (1000 dossiers), suivre ContinuationToken si un jour il en faut plus
+    override fun dirs(folder: String): List<String> {
+        val prefix = folder.trim('/').let { if (it.isEmpty()) "" else "$it/" }
+        val body = req("GET", url("", listOf("list-type" to "2", "delimiter" to "/", "prefix" to prefix))).body
+        return Regex("<CommonPrefixes>\\s*<Prefix>([^<]*)</Prefix>").findAll(body)
+            .map { xmlText(it.groupValues[1]).removePrefix(prefix).trimEnd('/') }.filter { it.isNotEmpty() }.sorted().toList()
+    }
 }
+
+private fun xmlText(s: String) = s.replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&apos;", "'").replace("&amp;", "&")
 
 // MARK: - WebDAV
 
@@ -579,6 +603,21 @@ class WebDavBackend(private val s: Storage, secret: String) : Backend {
 
     /** Lien direct (il faut les identifiants WebDAV pour l'ouvrir). */
     override fun link(key: String) = url(key)
+
+    override fun dirs(folder: String): List<String> {
+        val f = folder.trim('/')
+        val u = if (f.isEmpty()) s.url.trim().trimEnd('/') + "/" else url(f) + "/"
+        val r = Http.raw("PROPFIND", u, auth + mapOf("Depth" to "1", "Content-Type" to "application/xml; charset=utf-8"),
+            body = """<?xml version="1.0" encoding="utf-8"?><d:propfind xmlns:d="DAV:"><d:prop><d:resourcetype/></d:prop></d:propfind>""".toByteArray())
+        if (r.code != 207) throw Http.error(r.code, r.body)
+        val self = URI(u).path.trimEnd('/')
+        return r.body.split(Regex("<(?:[\\w-]+:)?response\\b")).drop(1)
+            .filter { Regex("<(?:[\\w-]+:)?collection\\b").containsMatchIn(it) }
+            .mapNotNull { Regex("<(?:[\\w-]+:)?href[^>]*>([^<]*)<").find(it)?.groupValues?.get(1) }
+            .map { runCatching { URI(xmlText(it).trim()).path }.getOrDefault(it).trimEnd('/') }
+            .filter { it != self && it.isNotEmpty() }
+            .map { it.substringAfterLast('/') }.filter { it.isNotEmpty() }.distinct().sorted()
+    }
 }
 
 // MARK: - FTP / FTPS
@@ -634,6 +673,11 @@ class FtpBackend(private val s: Storage, private val secret: String) : Backend {
 
     override fun delete(key: String): Unit = session { c ->
         if (!c.deleteFile(key) && c.replyCode != 550) throw CloudException(Reason.HTTP, c.replyCode, c.replyString?.trim())
+    }
+
+    override fun dirs(folder: String): List<String> = session { c ->
+        (c.listDirectories(folder.ifEmpty { null }) ?: emptyArray()).map { it.name.substringAfterLast('/') }
+            .filter { it.isNotEmpty() && it != "." && it != ".." }.sorted()
     }
 
     override fun link(key: String): String {
@@ -816,9 +860,147 @@ class SshBackend(private val s: Storage, private val secret: String, private val
         }
     }
 
+    override fun dirs(folder: String): List<String> = session { ss ->
+        if (s.kind == Kind.SFTP) {
+            val ch = ss.openChannel("sftp") as ChannelSftp
+            ch.connect(20_000)
+            try {
+                ch.ls(folder.ifEmpty { "." }).filterIsInstance<ChannelSftp.LsEntry>()
+                    .filter { it.attrs.isDir && it.filename != "." && it.filename != ".." }.map { it.filename }.sorted()
+            } catch (e: SftpException) { throw CloudException(Reason.HTTP, e.id, e.message) } finally { ch.disconnect() }
+        } else {
+            // SCP : il faut un shell (ls)
+            val ch = ss.openChannel("exec") as ChannelExec
+            ch.setCommand("ls -1Ap ${q(folder.ifEmpty { "." })}")
+            val out = ch.inputStream
+            ch.connect(20_000)
+            val text = out.readBytes().decodeToString()
+            ch.disconnect()
+            text.lines().filter { it.endsWith("/") }.map { it.trimEnd('/') }.filter { it.isNotEmpty() }.sorted()
+        }
+    }
+
     override fun link(key: String): String {
         val p = if (s.port > 0 && s.port != 22) ":${s.port}" else ""
         val path = if (key.startsWith("/")) SigV4.encodePath(key) else "/~/" + SigV4.encodePath(key)
         return "${if (s.kind == Kind.SCP) "scp" else "sftp"}://${SigV4.encode(s.user.trim())}@${s.host.trim()}$p$path"
+    }
+}
+
+// MARK: - kDrive (API Infomaniak)
+
+/**
+ * kDrive via l'API officielle (jeton personnel, portée « kDrive »). Envoi par sessions : morceaux de [KDRIVE_CHUNK],
+ * numérotés sur tout le fichier ; la session vit 4 h au plus (au-delà : NOT_FOUND, Engine reprend tout une fois).
+ * Les chemins sont relatifs à la racine du drive (dossier n° 1) ; les dossiers manquants sont créés par l'API.
+ */
+class KDriveBackend(private val s: Storage, token: String, private val api: String = "https://api.infomaniak.com",
+                    private val size: Long = KDRIVE_CHUNK) : Backend {
+    companion object {
+        const val KDRIVE_CHUNK = 256L shl 20   // DIRECT_CHUNK en est un multiple ; limite API : 1 Go par morceau
+        const val ROOT = 1L
+        fun json(v: String) = org.json.JSONObject.quote(v)
+    }
+    private val auth = mapOf("Authorization" to "Bearer ${token.trim()}")
+    private val drive get() = s.driveId.trim().also { if (it.isEmpty() || !it.all(Char::isDigit)) throw CloudException(Reason.BAD_CONFIG) }
+
+    /** Appel JSON : erreur HTTP ou {"result":"error"} → CloudException ; renvoie « data ». */
+    private fun call(method: String, url: String, body: String? = null, file: File? = null, off: Long = 0, len: Long = 0,
+                     progress: ((Long) -> Unit)? = null): Any? {
+        val h = auth + ("Content-Type" to if (file != null) "application/octet-stream" else "application/json")
+        val r = Http.call(method, url, h, body?.toByteArray() ?: if (file == null && method == "POST") ByteArray(0) else null,
+            file, off, len, progress)
+        val o = runCatching { org.json.JSONObject(r.body) }.getOrNull()
+        val err = o?.optJSONObject("error")
+        if (r.code !in 200..299 || o?.optString("result") == "error") {
+            val code = err?.optString("code").orEmpty()
+            val desc = listOf(code, err?.optString("description").orEmpty()).filter { it.isNotEmpty() }.joinToString(" : ").ifEmpty { null }
+            throw when {
+                r.code == 401 -> CloudException(Reason.AUTH, 401, desc)
+                r.code == 403 -> CloudException(Reason.DENIED, 403, desc)
+                r.code == 404 || code.contains("not_found") || code.contains("session") -> CloudException(Reason.NOT_FOUND, r.code, desc)
+                else -> CloudException(Reason.HTTP, r.code, desc)
+            }
+        }
+        return o?.opt("data")
+    }
+
+    private fun enc(v: String) = java.net.URLEncoder.encode(v, "UTF-8").replace("+", "%20")
+    private fun dirOf(key: String) = key.substringBeforeLast('/', "").trim('/')
+
+    override fun upload(file: File, key: String, resume: Resume, progress: (Long) -> Unit) {
+        val len = file.length()
+        if (len > size) { putChunk(file, key, 1, 0, len, resume, progress); return }
+        // petit fichier : envoi en une requête (recommandé par Infomaniak sous 100 Mo)
+        val q = listOfNotNull("directory_id=$ROOT", dirOf(key).takeIf { it.isNotEmpty() }?.let { "directory_path=${enc(it)}" },
+            "file_name=${enc(key.substringAfterLast('/'))}", "total_size=$len", "conflict=version").joinToString("&")
+        call("POST", "$api/3/drive/$drive/upload?$q", file = file, len = len, progress = progress)
+    }
+
+    /** Un appel = un morceau de DIRECT_CHUNK (ou le fichier entier), découpé en morceaux kDrive numérotés globalement. */
+    override fun putChunk(chunk: File, key: String, part: Int, offset: Long, total: Long, resume: Resume, progress: (Long) -> Unit) {
+        val len = chunk.length()
+        if (part == 1 || resume.uploadId == null) {
+            if (part != 1) throw CloudException(Reason.NOT_FOUND)
+            resume.uploadId?.let { abort(key, resume) }
+            val body = buildString {
+                append("{\"conflict\":\"version\",\"directory_id\":$ROOT,")
+                dirOf(key).takeIf { it.isNotEmpty() }?.let { append("\"directory_path\":${json(it)},") }
+                append("\"file_name\":${json(key.substringAfterLast('/'))},\"total_size\":$total,")
+                append("\"total_chunks\":${maxOf(1, chunkCount(total, size))}}")
+            }
+            val d = call("POST", "$api/3/drive/$drive/upload/session/start", body) as? org.json.JSONObject
+                ?: throw CloudException(Reason.BAD_RESPONSE)
+            resume.uploadId = d.getString("token") + "\n" + d.optString("upload_url").ifEmpty { api }.trimEnd('/')
+            resume.started = true
+        }
+        val (token, host) = resume.uploadId!!.split("\n").let { it[0] to it.getOrElse(1) { api } }
+        var sent = 0L
+        while (sent < len || (len == 0L && sent == 0L)) {
+            val n = minOf(size, len - sent)
+            val number = (offset + sent) / size + 1
+            val base = sent
+            call("POST", "$host/3/drive/$drive/upload/session/$token/chunk?chunk_number=$number&chunk_size=$n",
+                file = chunk, off = sent, len = n) { progress(base + it) }
+            sent += n
+            if (len == 0L) break
+        }
+        if (offset + len >= total) {
+            call("POST", "$api/3/drive/$drive/upload/session/$token/finish", "{}")
+            resume.uploadId = null
+        }
+    }
+
+    override fun abort(key: String, resume: Resume) {
+        val token = resume.uploadId?.substringBefore("\n") ?: return
+        runCatching { call("DELETE", "$api/2/drive/$drive/upload/session/$token") }
+        resume.uploadId = null
+    }
+
+    /** Identifiant du fichier/dossier [path] (relatif à la racine), null s'il n'existe pas. */
+    private fun idOf(path: String): Long? {
+        var id = ROOT
+        for (name in path.trim('/').split('/').filter { it.isNotEmpty() }) {
+            val d = try { call("GET", "$api/3/drive/$drive/files/$id/name?name=${enc(name)}") }
+                    catch (e: CloudException) { if (e.reason == Reason.NOT_FOUND) return null else throw e }
+            id = (d as? org.json.JSONObject)?.optLong("id", -1)?.takeIf { it > 0 } ?: return null
+        }
+        return id
+    }
+
+    override fun delete(key: String) {
+        val id = idOf(key) ?: return
+        call("DELETE", "$api/2/drive/$drive/files/$id")   // vers la corbeille kDrive
+    }
+
+    /** Pas d'appel réseau ici (appelé depuis l'UI) : lien vers le drive. ponytail: lien du fichier = garder son id à la fin de l'envoi. */
+    override fun link(key: String) = "https://ksuite.infomaniak.com/kdrive/app/drive/$drive"
+
+    // ponytail: 1000 premiers éléments du dossier, paginer (cursor) si besoin
+    override fun dirs(folder: String): List<String> {
+        val id = idOf(folder) ?: throw CloudException(Reason.NOT_FOUND)
+        val arr = call("GET", "$api/3/drive/$drive/files/$id/files?limit=1000") as? org.json.JSONArray ?: return emptyList()
+        return (0 until arr.length()).map { arr.getJSONObject(it) }.filter { it.optString("type") == "dir" }
+            .map { it.optString("name") }.filter { it.isNotEmpty() }.sorted()
     }
 }

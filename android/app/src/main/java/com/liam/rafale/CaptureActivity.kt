@@ -224,12 +224,22 @@ private fun CaptureCard(c: Capture, waiting: Int, onAll: (launch: (Capture) -> U
                 }
                 // stockage : dossier distant modifiable pour ce téléchargement
                 if (target != null) Column {
+                    var browsing by remember { mutableStateOf(false) }
+                    if (browsing) FolderBrowser(target, folder, onPick = { folder = it; browsing = false }) { browsing = false }
                     Text(stringResource(R.string.remote_folder), color = C.muted, fontSize = 12.sp)
                     Spacer(Modifier.height(6.dp))
-                    BasicTextField(folder, { folder = it }, singleLine = true,
-                        textStyle = TextStyle(color = C.text, fontSize = 13.sp), cursorBrush = SolidColor(C.accentA),
-                        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(C.well)
-                            .border(1.dp, C.stroke, RoundedCornerShape(12.dp)).padding(12.dp))
+                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(C.well)
+                        .border(1.dp, C.stroke, RoundedCornerShape(12.dp)), verticalAlignment = Alignment.CenterVertically) {
+                        BasicTextField(folder, { folder = it }, singleLine = true,
+                            textStyle = TextStyle(color = C.text, fontSize = 13.sp), cursorBrush = SolidColor(C.accentA),
+                            modifier = Modifier.weight(1f).padding(12.dp))
+                        Row(Modifier.clip(RoundedCornerShape(10.dp)).clickable { browsing = true }.padding(horizontal = 10.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Rounded.FolderOpen, null, tint = C.accentA, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(stringResource(R.string.browse), color = C.accentA, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
                 }
             }
             HorizontalDivider(color = C.stroke)
