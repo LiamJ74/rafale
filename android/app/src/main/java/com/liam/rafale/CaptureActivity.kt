@@ -186,7 +186,7 @@ private fun CaptureCard(c: Capture, waiting: Int, onAll: (launch: (Capture) -> U
                     }
                 }
                 // destination : dossier par défaut, récents, autre dossier, ou un stockage « télécharger directement »
-                Box {
+                BoxWithConstraints {
                     Row(
                         Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(C.well)
                             .border(1.dp, if (target != null) C.info.copy(alpha = 0.4f) else C.stroke, RoundedCornerShape(12.dp))
@@ -201,7 +201,7 @@ private fun CaptureCard(c: Capture, waiting: Int, onAll: (launch: (Capture) -> U
                             modifier = Modifier.weight(1f))
                         Icon(Icons.Rounded.ExpandMore, null, tint = C.muted, modifier = Modifier.size(18.dp))
                     }
-                    DropdownMenu(destMenu, { destMenu = false }, Modifier.width(300.dp),
+                    DropdownMenu(destMenu, { destMenu = false }, Modifier.width(maxWidth),
                         shape = RoundedCornerShape(18.dp), containerColor = C.surface,
                         border = BorderStroke(1.dp, C.stroke), shadowElevation = 12.dp) {
                         MenuSection(stringResource(R.string.dest_section_phone))
