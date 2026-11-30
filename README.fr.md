@@ -55,6 +55,7 @@ Il faut macOS 14 ou plus et les outils en ligne de commande de Xcode.
 brew install aria2            # et ffmpeg pour les flux vidéo
 cd macos
 ./make-app.sh                 # compile et installe ~/Applications/Rafale.app
+./make-dmg.sh                 # ou : construit dist/Rafale-<version>.dmg (glisser Rafale dans Applications)
 ```
 
 Au premier lancement, Rafale installe le connecteur des navigateurs ; il reste à charger l'extension (voir plus bas). L'app est signée ad hoc, ou avec une identité de signature locale nommée **Rafale Dev** si elle existe dans ton trousseau (recommandé : l'accès au Trousseau survit alors aux recompilations).
@@ -81,7 +82,7 @@ cd src
 dotnet publish -c Release -r win-arm64 --self-contained -p:PublishSingleFile=true -o ../dist   # ou -r win-x64
 ```
 
-Puis sous Windows : `powershell -ExecutionPolicy Bypass -File dist\install.ps1` installe dans `%LOCALAPPDATA%\Programs\Rafale` et ajoute un raccourci au menu Démarrer.
+Puis sous Windows : `powershell -ExecutionPolicy Bypass -File dist\install.ps1` installe dans `%LOCALAPPDATA%\Programs\Rafale` et ajoute un raccourci au menu Démarrer. Ou construire un installateur avec `setup/make-setup.sh` → `dist/RafaleSetup-<version>.exe` (par utilisateur, sans admin, désinstallable depuis Applications installées ; `/S` pour silencieux).
 
 ## Android
 

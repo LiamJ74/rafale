@@ -61,6 +61,7 @@ Requires macOS 14+ and Xcode command line tools.
 brew install aria2            # ffmpeg too, for video streams
 cd macos
 ./make-app.sh                 # builds and installs ~/Applications/Rafale.app
+./make-dmg.sh                 # or: builds dist/Rafale-<version>.dmg (drag Rafale to Applications)
 ```
 
 On first launch Rafale registers the browser connector; then load the extension (see below). The app is signed ad hoc, or with a local code‑signing identity named **Rafale Dev** if one exists in your keychain (recommended, so Keychain access survives rebuilds).
@@ -87,7 +88,7 @@ cd src
 dotnet publish -c Release -r win-arm64 --self-contained -p:PublishSingleFile=true -o ../dist   # or -r win-x64
 ```
 
-Then on Windows: `powershell -ExecutionPolicy Bypass -File dist\install.ps1` installs to `%LOCALAPPDATA%\Programs\Rafale` and adds a Start menu shortcut.
+Then on Windows: `powershell -ExecutionPolicy Bypass -File dist\install.ps1` installs to `%LOCALAPPDATA%\Programs\Rafale` and adds a Start menu shortcut. Or build an installer with `setup/make-setup.sh` → `dist/RafaleSetup-<version>.exe` (per-user, no admin, uninstallable from Installed apps; `/S` for silent).
 
 ## Android
 

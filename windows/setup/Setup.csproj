@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Installateur : .NET Framework 4.8 (déjà présent sur Windows 10/11), donc quelques Ko + l'archive de dist/ -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <AssemblyName>RafaleSetup</AssemblyName>
+    <ApplicationIcon>..\src\Rafale.ico</ApplicationIcon>
+    <ApplicationManifest>setup.manifest</ApplicationManifest>
+    <LangVersion>latest</LangVersion>
+    <DebugType>none</DebugType>
+    <Product>Rafale</Product>
+    <Company>LiamJ74</Company>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+    <Reference Include="System.IO.Compression" />
+    <Reference Include="System.IO.Compression.FileSystem" />
+    <Reference Include="System.Windows.Forms" />
+    <EmbeddedResource Include="$(IntermediateOutputPath)payload.zip" LogicalName="payload.zip" />
+  </ItemGroup>
+</Project>
