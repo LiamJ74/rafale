@@ -884,6 +884,15 @@ struct ExtensionHelp: View {
     @Environment(\.dismiss) var dismiss
     var body: some View {
         SheetChrome(title: "Installer l'extension") {
+            HStack {
+                Text("Edge : installe-la en un clic depuis le store officiel.")
+                Spacer()
+                Button { NSWorkspace.shared.open(NativeHost.edgeStoreURL) } label: { Label("Ouvrir Edge Add-ons", systemImage: "arrow.up.right.square") }
+                    .buttonStyle(PrimaryButtonStyle())
+            }
+            .font(.system(size: 13))
+            Divider()
+            Text("Autres navigateurs (Chrome, Brave, Arc…) :").font(.system(size: 13, weight: .semibold))
             VStack(alignment: .leading, spacing: 12) {
                 step(1, "Ouvre la page des extensions de ton navigateur (chrome://extensions)")
                 step(2, "Active le « Mode développeur » en haut à droite")

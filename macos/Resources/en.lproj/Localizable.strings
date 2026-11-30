@@ -333,3 +333,7 @@
 "Afficher Rafale" = "Show Rafale";
 "Quitter Rafale" = "Quit Rafale";
 "%lld en cours  ·  %@" = "%lld active  ·  %@";
+
+"Edge : installe-la en un clic depuis le store officiel." = "Edge: install it in one click from the official store.";
+"Ouvrir Edge Add-ons" = "Open Edge Add-ons";
+"Autres navigateurs (Chrome, Brave, Arc…) :" = "Other browsers (Chrome, Brave, Arc…):";

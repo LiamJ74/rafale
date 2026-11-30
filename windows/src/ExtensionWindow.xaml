@@ -30,6 +30,17 @@
     </Window.Resources>
     <StackPanel Margin="22">
         <TextBlock Text="{local:T 'Installer l\'extension'}" FontSize="17" FontWeight="Bold" Margin="0,0,0,16"/>
+        <DockPanel Margin="0,0,0,14">
+            <Button DockPanel.Dock="Right" AutomationProperties.Name="{local:T 'Ouvrir Edge Add-ons'}" Style="{StaticResource Primary}" Click="Edge_Click" Margin="12,0,0,0">
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Style="{StaticResource Icon}" Text="&#xE8A7;" FontSize="12" Margin="0,0,8,0"/>
+                    <TextBlock Text="{local:T 'Ouvrir Edge Add-ons'}"/>
+                </StackPanel>
+            </Button>
+            <TextBlock Style="{StaticResource Step}" VerticalAlignment="Center" Text="{local:T 'Edge : installe-la en un clic depuis le store officiel.'}"/>
+        </DockPanel>
+        <Border Height="1" Background="{DynamicResource Stroke}" Margin="0,0,0,14"/>
+        <TextBlock FontWeight="SemiBold" Margin="0,0,0,12" Text="{local:T 'Autres navigateurs (Chrome, Brave, Arc…) :'}"/>
         <DockPanel Margin="0,0,0,12">
             <Border Style="{StaticResource Num}"><TextBlock Style="{StaticResource NumText}" Text="1"/></Border>
             <TextBlock Style="{StaticResource Step}" Text="{local:T 'Ouvre la page des extensions de ton navigateur (chrome://extensions)'}"/>
