@@ -167,11 +167,11 @@ code,kbd{font:.88em var(--mono);background:#0007;border:1px solid var(--stroke);
 .ext .wrap{display:grid;grid-template-columns:1fr 1fr;gap:56px;align-items:start}
 @media (max-width:860px){.ext .wrap{grid-template-columns:1fr}}
 .ext p{color:var(--muted)}
-.shot{margin:0;background:radial-gradient(120% 90% at 70% 0%,#3a2c7a,transparent 60%),var(--bg2);border:1px solid var(--stroke);border-radius:20px;padding:0 0 28px;overflow:hidden}
-.shot .chrome{display:flex;align-items:center;gap:8px;padding:12px 16px;border-bottom:1px solid var(--stroke);background:#ffffff06;color:var(--faint);font:13px var(--mono)}
+.shot{margin:0;max-width:460px;justify-self:end;width:100%;background:var(--bg2);border:1px solid var(--stroke);border-radius:20px;padding:0 0 20px;overflow:hidden}
+.shot .chrome{display:flex;align-items:center;gap:8px;padding:10px 16px;border-bottom:1px solid var(--stroke);background:#ffffff06;color:var(--faint);font:13px var(--mono)}
 .shot .chrome span{margin-left:10px;flex:1;background:#0006;border-radius:8px;padding:4px 12px}
 .shot .pin img{width:22px;height:22px;display:block;border:0}
-.shot>img{display:block;width:min(88%,460px);margin:22px 28px 0 auto;border-radius:14px;border:1px solid #3a3555;box-shadow:0 30px 60px -20px #000}
+.shot>iframe{display:block;width:320px;max-width:calc(100% - 32px);height:330px;margin:8px 16px 0 auto;border:1px solid #3a3555;border-radius:12px;box-shadow:0 24px 48px -16px #000;pointer-events:none;background:#0F0D18}
 .note{border:1px solid color-mix(in oklab,var(--warn) 45%,transparent);background:color-mix(in oklab,var(--warn) 8%,transparent);border-radius:14px;padding:14px 18px;color:var(--text);margin-top:18px}
 .kd{margin-top:56px}
 .kd{grid-column:1/-1}
@@ -374,7 +374,7 @@ footer a{color:var(--muted)}
     </ol>
     <p class="note">Bientôt sur le Chrome Web Store et Edge Add-ons, pour une installation en un clic.</p>
   </div>
-  <figure class="shot reveal"><div class="chrome"><i class="dot"></i><i class="dot"></i><i class="dot"></i><span>chrome://extensions</span><b class="pin"><img src="../icon.png" alt=""></b></div><img src="../screenshots/popup-fr.png" alt="Menu de l'extension Rafale : interception activée à partir de 1 Mo, deux vidéos détectées sur la page" width="640" height="564" loading="lazy"></figure>
+  <figure class="shot reveal"><div class="chrome"><i class="dot"></i><i class="dot"></i><i class="dot"></i><span>chrome://extensions</span><b class="pin"><img src="../icon.png" alt=""></b></div><iframe src="../demo/popup-fr.html" title="Rafale extension popup" loading="lazy" scrolling="no" tabindex="-1"></iframe></figure>
 
   <div class="kd reveal" id="stockages">
     <h3>Brancher ton stockage</h3>
