@@ -1,3 +1,4 @@
+using System.Linq;
 using System;
 using System.IO;
 using System.Runtime.InteropServices;
@@ -13,6 +14,8 @@ static class Integration
     public const string HostName = "com.liamj74.rafale";
     const string OldHostName = "com.liam.rafale";   // ancien nom, nettoyé au démarrage
     public const string ChromeExtensionId = "dkiljjhljialmobebpknmeofpdcilllm";   // fixé par "key" dans extension/manifest.json
+    /// Extension autorisée : chargée depuis le dossier (ID fixé par "key"), Edge Add-ons, Chrome Web Store
+    static readonly string[] ExtensionIds = [ChromeExtensionId, "lihheeahhabbdlcpndgbbblikcnnghdl"];
 
     static readonly string[] browserKeys =
     [
@@ -104,7 +107,7 @@ static class Integration
         File.WriteAllText(manifest, JsonSerializer.Serialize(new
         {
             name = HostName, description = "Rafale", path = Exe, type = "stdio",
-            allowed_origins = new[] { $"chrome-extension://{ChromeExtensionId}/" },
+            allowed_origins = ExtensionIds.Select(id => $"chrome-extension://{id}/").ToArray(),
         }, new JsonSerializerOptions { WriteIndented = true }));
         foreach (var b in browserKeys)
         {

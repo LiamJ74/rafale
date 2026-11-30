@@ -5,6 +5,8 @@ enum NativeHost {
     static let name = "com.liamj74.rafale"   // = com.LiamJ74.rafale : Chrome exige des minuscules
     static let legacyName = "com.liam.rafale"
     static let chromeExtensionID = "dkiljjhljialmobebpknmeofpdcilllm"   // fixé par "key" dans extension/manifest.json
+    /// Extension autorisée : chargée depuis le dossier (ID fixé par "key"), Edge Add-ons, Chrome Web Store
+    static let extensionIDs = [chromeExtensionID, "lihheeahhabbdlcpndgbbblikcnnghdl"]
 
     static let chromiumDirs = [
         "Google/Chrome", "Google/Chrome Beta", "Chromium", "BraveSoftware/Brave-Browser",
@@ -24,7 +26,7 @@ enum NativeHost {
         let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         let chrome: [String: Any] = [
             "name": name, "description": "Rafale", "path": hostPath, "type": "stdio",
-            "allowed_origins": ["chrome-extension://\(chromeExtensionID)/"],
+            "allowed_origins": extensionIDs.map { "chrome-extension://\($0)/" },
         ]
         for d in chromiumDirs { write(chrome, browserDir: support.appendingPathComponent(d)) }
     }
