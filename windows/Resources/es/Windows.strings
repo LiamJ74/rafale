@@ -1,6 +1,6 @@
 "Afficher dans le Finder" = "Mostrar en el Explorador";
 "aria2c introuvable (brew install aria2)" = "No se encuentra aria2c.exe junto a Rafale.exe: reinstala Rafale";
-"Ouvre brave://extensions (ou chrome://extensions)" = "Abre brave://extensions (o chrome://extensions, edge://extensions)";
+"Ouvre la page des extensions de ton navigateur (chrome://extensions)" = "Abre la página de extensiones de tu navegador (chrome://extensions)";
 "Place ffmpeg.exe à côté de Rafale.exe ou dans le PATH." = "Coloca ffmpeg.exe junto a Rafale.exe o en el PATH.";
 "Un lien par ligne : http, https ou magnet." = "Un enlace por línea: http, https o magnet.";
 "Ouvrir Rafale" = "Abrir Rafale";

@@ -335,7 +335,7 @@
                             </Border>
                         </Grid>
                         <TextBlock Text="{local:T 'Ajoute ton premier lien'}" FontSize="22" FontWeight="Bold" HorizontalAlignment="Center" Margin="0,18,0,0"/>
-                        <TextBlock Text="{local:T 'Colle un lien avec ⌘N, ou installe l\'extension pour que Brave et Chrome t\'envoient leurs téléchargements tout seuls.'}"
+                        <TextBlock Text="{local:T 'Colle un lien avec ⌘N, ou installe l\'extension pour que ton navigateur t\'envoie ses téléchargements tout seul.'}"
                                    Foreground="{DynamicResource Muted}" TextWrapping="Wrap" TextAlignment="Center" MaxWidth="400" Margin="0,18,0,0" TextTrimming="None"/>
                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,22,0,0">
                             <Button AutomationProperties.Name="{local:T 'Installer l\'extension'}" Style="{StaticResource Primary}" Click="Extension_Click">

@@ -679,7 +679,7 @@ struct EmptyHero: View {
             }
             .frame(height: 230)
             Text("Ajoute ton premier lien").font(.system(size: 22, weight: .bold))
-            Text("Colle un lien avec ⌘N, ou installe l'extension pour que Brave et Chrome t'envoient leurs téléchargements tout seuls.")
+            Text("Colle un lien avec ⌘N, ou installe l'extension pour que ton navigateur t'envoie ses téléchargements tout seul.")
                 .font(.system(size: 13)).foregroundStyle(Theme.muted)
                 .multilineTextAlignment(.center).frame(maxWidth: 380)
             HStack(spacing: 10) {
@@ -885,14 +885,14 @@ struct ExtensionHelp: View {
     var body: some View {
         SheetChrome(title: "Installer l'extension") {
             VStack(alignment: .leading, spacing: 12) {
-                step(1, "Ouvre brave://extensions (ou chrome://extensions)")
+                step(1, "Ouvre la page des extensions de ton navigateur (chrome://extensions)")
                 step(2, "Active le « Mode développeur » en haut à droite")
                 step(3, "« Charger l'extension non empaquetée » → choisis le dossier ci-dessous")
                 step(4, "Clique l'icône Rafale : elle doit afficher « Connectée »")
             }
             .font(.system(size: 13))
             HStack {
-                Button { copy("brave://extensions") } label: { Label("Copier brave://extensions", systemImage: "doc.on.doc") }
+                Button { copy("chrome://extensions") } label: { Label("Copier chrome://extensions", systemImage: "doc.on.doc") }
                     .buttonStyle(SecondaryButtonStyle())
                 Spacer()
                 Button("Fermer") { dismiss() }.buttonStyle(SecondaryButtonStyle()).keyboardShortcut(.cancelAction)

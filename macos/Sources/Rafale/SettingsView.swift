@@ -152,7 +152,7 @@ struct SettingsView: View {
                 SiteRulesCard()
 
                 SettingsCard(title: "Extension navigateur", icon: "puzzlepiece.extension.fill", tint: Theme.success) {
-                    SettingRow("Connecteur", "Permet à Brave / Chrome / Edge / Arc d'envoyer leurs téléchargements à Rafale.") {
+                    SettingRow("Connecteur", "Permet à ton navigateur (Chrome, Edge, Brave, Arc, Vivaldi, Opera…) d'envoyer ses téléchargements à Rafale.") {
                         Button("Réinstaller") { NativeHost.install() }.buttonStyle(SecondaryButtonStyle())
                     }
                     Divider().overlay(Theme.stroke)

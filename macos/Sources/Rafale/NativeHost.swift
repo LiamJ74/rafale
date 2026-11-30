@@ -8,7 +8,8 @@ enum NativeHost {
 
     static let chromiumDirs = [
         "Google/Chrome", "Google/Chrome Beta", "Chromium", "BraveSoftware/Brave-Browser",
-        "Vivaldi", "Microsoft Edge", "Arc/User Data",
+        "Vivaldi", "Microsoft Edge", "Arc/User Data", "Google/Chrome Canary", "Chromium Beta",
+        "com.operasoftware.Opera", "com.operasoftware.OperaGX", "Yandex/YandexBrowser", "Comet",
     ]
 
     static var hostPath: String {

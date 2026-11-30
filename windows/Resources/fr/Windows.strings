@@ -1,7 +1,7 @@
 /* Textes propres à la version Windows (prioritaires sur Localizable.strings). */
 "Afficher dans le Finder" = "Afficher dans l'Explorateur";
 "aria2c introuvable (brew install aria2)" = "aria2c.exe introuvable à côté de Rafale.exe : réinstalle Rafale";
-"Ouvre brave://extensions (ou chrome://extensions)" = "Ouvre brave://extensions (ou chrome://extensions, edge://extensions)";
+"Ouvre la page des extensions de ton navigateur (chrome://extensions)" = "Ouvre la page des extensions de ton navigateur (chrome://extensions)";
 "Place ffmpeg.exe à côté de Rafale.exe ou dans le PATH." = "Place ffmpeg.exe à côté de Rafale.exe ou dans le PATH.";
 "Un lien par ligne : http, https ou magnet." = "Un lien par ligne : http, https ou magnet.";
 "Ouvrir Rafale" = "Ouvrir Rafale";

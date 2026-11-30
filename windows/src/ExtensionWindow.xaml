@@ -32,7 +32,7 @@
         <TextBlock Text="{local:T 'Installer l\'extension'}" FontSize="17" FontWeight="Bold" Margin="0,0,0,16"/>
         <DockPanel Margin="0,0,0,12">
             <Border Style="{StaticResource Num}"><TextBlock Style="{StaticResource NumText}" Text="1"/></Border>
-            <TextBlock Style="{StaticResource Step}" Text="{local:T 'Ouvre brave://extensions (ou chrome://extensions)'}"/>
+            <TextBlock Style="{StaticResource Step}" Text="{local:T 'Ouvre la page des extensions de ton navigateur (chrome://extensions)'}"/>
         </DockPanel>
         <DockPanel Margin="0,0,0,12">
             <Border Style="{StaticResource Num}"><TextBlock Style="{StaticResource NumText}" Text="2"/></Border>
@@ -57,10 +57,10 @@
                 </StackPanel>
             </Button>
             <Button DockPanel.Dock="Right" Style="{StaticResource Secondary}" Content="{local:T Fermer}" IsCancel="True"/>
-            <Button AutomationProperties.Name="{local:T 'Copier brave://extensions'}" Style="{StaticResource Secondary}" Click="Copy_Click" HorizontalAlignment="Left">
+            <Button AutomationProperties.Name="{local:T 'Copier chrome://extensions'}" Style="{StaticResource Secondary}" Click="Copy_Click" HorizontalAlignment="Left">
                 <StackPanel Orientation="Horizontal">
                     <TextBlock Style="{StaticResource Icon}" Text="&#xE8C8;" FontSize="12" Margin="0,0,8,0"/>
-                    <TextBlock Text="{local:T 'Copier brave://extensions'}"/>
+                    <TextBlock Text="{local:T 'Copier chrome://extensions'}"/>
                 </StackPanel>
             </Button>
         </DockPanel>

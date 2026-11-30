@@ -100,7 +100,7 @@
     <!-- état vide -->
     <string name="empty_title_first">Ajoute ton premier lien</string>
     <string name="empty_title_none">Rien ici pour l\'instant</string>
-    <string name="empty_hint">Télécharge un fichier dans Brave : Rafale le prend en charge. Tu peux aussi partager un lien vers Rafale, ou appuyer sur +.</string>
+    <string name="empty_hint">Télécharge un fichier dans ton navigateur : Rafale le prend en charge. Tu peux aussi partager un lien vers Rafale, ou appuyer sur +.</string>
     <string name="action_add_link">Ajouter un lien</string>
 
     <!-- ajout de liens -->
@@ -150,8 +150,8 @@
     <string name="set_seq_default_hint">Télécharge dans l\'ordre pour lire une vidéo en cours de route</string>
     <string name="mode_root">Mode root</string>
     <string name="mode_noroot">Mode sans root</string>
-    <string name="mode_root_desc">Le module Vector est actif : les téléchargements de Brave arrivent directement dans Rafale (« Demander où télécharger » doit être activé dans Brave).</string>
-    <string name="mode_noroot_desc">Envoie un lien à Rafale avec Partager ou « Ouvrir avec », ou copie-le : Rafale le propose à l\'ouverture. Avec root + Vector, active le module Rafale pour capturer Brave automatiquement.</string>
+    <string name="mode_root_desc">Le module Vector est actif : les téléchargements de ton navigateur arrivent directement dans Rafale (« Demander où télécharger » doit être activé dans le navigateur).</string>
+    <string name="mode_noroot_desc">Envoie un lien à Rafale avec Partager ou « Ouvrir avec », ou copie-le : Rafale le propose à l\'ouverture. Avec root + Vector, active le module Rafale pour capturer ton navigateur automatiquement.</string>
     <string name="cd_decrease">Moins</string>
     <string name="cd_increase">Plus</string>
 

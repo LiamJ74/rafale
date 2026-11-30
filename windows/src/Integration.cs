@@ -20,6 +20,8 @@ static class Integration
         @"Software\BraveSoftware\Brave-Browser\NativeMessagingHosts",
         @"Software\Microsoft\Edge\NativeMessagingHosts",
         @"Software\Chromium\NativeMessagingHosts",
+        @"Software\Vivaldi\NativeMessagingHosts",
+        @"Software\Opera Software\NativeMessagingHosts",
     ];
 
     static string Exe => Environment.ProcessPath!;

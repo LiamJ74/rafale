@@ -11,6 +11,6 @@ public partial class ExtensionWindow : Window
         PathBox.Text = Integration.ExtensionDir;
     }
 
-    void Copy_Click(object s, RoutedEventArgs e) => MainWindow.Copy("brave://extensions");
+    void Copy_Click(object s, RoutedEventArgs e) => MainWindow.Copy("chrome://extensions");
     void Show_Click(object s, RoutedEventArgs e) => MainWindow.Reveal(Integration.ExtensionDir);
 }

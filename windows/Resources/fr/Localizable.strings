@@ -37,7 +37,7 @@
 "Copier le SHA-256" = "Copier le SHA-256";
 "Retirer de l'historique" = "Retirer de l'historique";
 "Ajoute ton premier lien" = "Ajoute ton premier lien";
-"Colle un lien avec ⌘N, ou installe l'extension pour que Brave et Chrome t'envoient leurs téléchargements tout seuls." = "Colle un lien avec ⌘N, ou installe l'extension pour que Brave et Chrome t'envoient leurs téléchargements tout seuls.";
+"Colle un lien avec ⌘N, ou installe l'extension pour que ton navigateur t'envoie ses téléchargements tout seul." = "Colle un lien avec ⌘N, ou installe l'extension pour que ton navigateur t'envoie ses téléchargements tout seul.";
 "Installer l'extension" = "Installer l'extension";
 "Ajouter un lien" = "Ajouter un lien";
 "Copier « brew install aria2 »" = "Copier « brew install aria2 »";
@@ -52,11 +52,11 @@
 "Aucun lien valide" = "Aucun lien valide";
 "Plus tard" = "Plus tard";
 "Télécharger" = "Télécharger";
-"Ouvre brave://extensions (ou chrome://extensions)" = "Ouvre brave://extensions (ou chrome://extensions)";
+"Ouvre la page des extensions de ton navigateur (chrome://extensions)" = "Ouvre la page des extensions de ton navigateur (chrome://extensions)";
 "Active le « Mode développeur » en haut à droite" = "Active le « Mode développeur » en haut à droite";
 "« Charger l'extension non empaquetée » → choisis le dossier ci-dessous" = "« Charger l'extension non empaquetée » → choisis le dossier ci-dessous";
 "Clique l'icône Rafale : elle doit afficher « Connectée »" = "Clique l'icône Rafale : elle doit afficher « Connectée »";
-"Copier brave://extensions" = "Copier brave://extensions";
+"Copier chrome://extensions" = "Copier chrome://extensions";
 "Fermer" = "Fermer";
 "Afficher le dossier" = "Afficher le dossier";
 "Téléchargements" = "Téléchargements";
@@ -74,7 +74,7 @@
 "Ranger par type" = "Ranger par type";
 "Chaque fichier terminé part dans un sous-dossier de son dossier." = "Chaque fichier terminé part dans un sous-dossier de son dossier.";
 "Connecteur" = "Connecteur";
-"Permet à Brave / Chrome / Edge / Arc d'envoyer leurs téléchargements à Rafale." = "Permet à Brave / Chrome / Edge / Arc d'envoyer leurs téléchargements à Rafale.";
+"Permet à ton navigateur (Chrome, Edge, Brave, Arc, Vivaldi, Opera…) d'envoyer ses téléchargements à Rafale." = "Permet à ton navigateur (Chrome, Edge, Brave, Arc, Vivaldi, Opera…) d'envoyer ses téléchargements à Rafale.";
 "Réinstaller" = "Réinstaller";
 "Dossier de l'extension" = "Dossier de l'extension";
 "À charger via « Charger l'extension non empaquetée »." = "À charger via « Charger l'extension non empaquetée ».";
