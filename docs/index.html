@@ -1,0 +1,478 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rafale — gestionnaire de téléchargements pour Mac, Windows et Android</title>
+<meta name="description" content="Rafale accélère tes téléchargements, reprend après coupure et range directement tes fichiers dans kDrive, WebDAV, S3, FTP ou SFTP. Gratuit et open source.">
+<link rel="icon" href="icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0E0C17; --bg2:#141120; --surface:#1B1828; --raise:#231F33; --stroke:#2E2A40;
+  --text:#EEEAF8; --muted:#A8A2C0; --faint:#918BAB;
+  --a:#8B7BFF; --b:#45B4F8; --on:#120F24; --ok:#3ECF7A; --warn:#F5B84A;
+  --grad:linear-gradient(135deg,var(--a),var(--b));
+  --display:"Bricolage Grotesque",ui-sans-serif,system-ui,sans-serif;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  --ease:cubic-bezier(.22,1,.36,1);
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--text);font:17px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+a{color:var(--b);text-underline-offset:3px}
+img{max-width:100%}
+.wrap{max-width:1140px;margin:0 auto;padding-inline:24px}
+h1,h2,h3{font-family:var(--display);font-weight:800;letter-spacing:-.025em;line-height:1.05;text-wrap:balance;margin:0}
+p{text-wrap:pretty}
+code,kbd{font:.88em var(--mono);background:#0007;border:1px solid var(--stroke);border-radius:6px;padding:1px 6px;white-space:nowrap}
+
+/* barre du haut */
+.top{position:sticky;top:0;z-index:10;background:color-mix(in oklab,var(--bg) 82%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid transparent;transition:border-color .3s}
+.top.scrolled{border-color:var(--stroke)}
+.top .wrap{display:flex;align-items:center;gap:28px;height:64px}
+.brand{display:flex;align-items:center;gap:10px;color:var(--text);text-decoration:none;font:800 1.2rem var(--display)}
+.brand img{width:30px;height:30px}
+.top nav{display:flex;gap:22px;margin-left:auto;overflow-x:auto}
+.top nav a{color:var(--muted);text-decoration:none;font-size:.95rem;white-space:nowrap}
+.top nav a:hover{color:var(--text)}
+@media (max-width:760px){.top nav a:not(.gh){display:none}}
+
+/* hero */
+.hero{position:relative;padding:72px 0 56px;overflow:hidden}
+.hero::before{content:"";position:absolute;inset:-30% -20% auto auto;width:900px;height:900px;background:radial-gradient(closest-side,#3a2c7a88,transparent 70%);pointer-events:none}
+.hero::after{content:"";position:absolute;left:-200px;bottom:-300px;width:700px;height:700px;background:radial-gradient(closest-side,#1d5d8a55,transparent 70%);pointer-events:none}
+.hero .wrap{position:relative;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:48px;align-items:center}
+@media (max-width:960px){.hero .wrap{grid-template-columns:1fr}}
+.hero h1{font-size:clamp(2.4rem,4.6vw,3.9rem)}
+.hero h1 em{font-style:normal;color:var(--b)}
+.hero .sub{color:var(--muted);font-size:1.18rem;max-width:34em;margin:22px 0 32px}
+.cta{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.btn{display:inline-flex;align-items:center;gap:10px;padding:14px 22px;border-radius:14px;font-weight:650;text-decoration:none;transition:transform .25s var(--ease),box-shadow .25s var(--ease),background .2s}
+.btn.primary{background:var(--grad);color:var(--on);box-shadow:0 8px 24px -10px #000c}
+.btn.primary:hover{transform:translateY(-2px);box-shadow:0 14px 30px -12px #000e}
+.btn.ghost{color:var(--text);border:1px solid var(--stroke);background:var(--surface)}
+.btn.ghost:hover{border-color:var(--a)}
+.btn svg{width:20px;height:20px;flex:none}
+.btn small{font-weight:500;opacity:.75}
+.others{margin-top:16px;color:var(--faint);font-size:.95rem}
+.others a{color:var(--muted)}
+.facts{display:flex;flex-wrap:wrap;gap:8px 22px;margin-top:34px;color:var(--muted);font-size:.95rem}
+.facts span::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--ok);margin-right:8px;vertical-align:2px}
+
+/* fausse fenêtre de l'app */
+.app{background:linear-gradient(180deg,#1c1830,#141121);border:1px solid #3a3555;border-radius:18px;box-shadow:0 40px 90px -30px #000,0 0 0 1px #ffffff08 inset;overflow:hidden;font-size:14px}
+.app .bar{display:flex;align-items:center;gap:8px;padding:12px 16px;border-bottom:1px solid var(--stroke)}
+.dot{width:12px;height:12px;border-radius:50%;background:#3a3555}
+.dot:nth-child(1){background:#ff5f57}.dot:nth-child(2){background:#febc2e}.dot:nth-child(3){background:#28c840}
+.app .bar b{margin-left:12px;font-weight:600}
+.app .bar .speed{margin-left:auto;font:600 13px var(--mono);color:var(--b)}
+.app .body{display:grid;grid-template-columns:150px 1fr}
+@media (max-width:540px){.app .body{grid-template-columns:1fr}.app .side{display:none}}
+.side{padding:14px 10px;border-right:1px solid var(--stroke);display:flex;flex-direction:column;gap:2px}
+.side span{padding:7px 10px;border-radius:8px;color:var(--muted)}
+.side span.on{background:#8b7bff22;color:var(--text)}
+.side .label{font-size:11px;color:var(--faint);padding:10px 10px 4px;background:none}
+.rows{padding:8px}
+.row{display:grid;grid-template-columns:34px 1fr auto;gap:12px;align-items:center;padding:12px;border-radius:12px}
+.row+.row{border-top:1px solid #2e2a4055}
+.ico{width:34px;height:34px;border-radius:9px;display:grid;place-items:center;font:700 10px var(--mono);color:var(--on)}
+.name{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.meta{color:var(--faint);font-size:12px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.prog{grid-column:2/4;height:6px;border-radius:99px;background:#2e2a40;overflow:hidden;display:flex;gap:2px}
+.prog i{display:block;height:100%;background:var(--grad);border-radius:99px;flex:none}
+.pct{font:600 12px var(--mono);color:var(--muted)}
+.tag{display:inline-block;font-size:11px;padding:1px 7px;border-radius:99px;background:#45b4f822;color:var(--b);margin-left:6px;vertical-align:1px}
+.tag.ok{background:#3ecf7a22;color:var(--ok)}
+
+/* bande navigateurs */
+.strip{border-block:1px solid var(--stroke);background:var(--bg2)}
+.strip .wrap{display:flex;flex-wrap:wrap;gap:10px 34px;align-items:center;justify-content:center;padding-block:20px;color:var(--muted);font-size:.95rem}
+.strip b{color:var(--text);font-weight:600}
+
+/* fonctions principales */
+.feature{padding:96px 0 0}
+.feature .wrap{display:grid;grid-template-columns:1fr 1fr;gap:64px;align-items:center}
+.feature.flip .text{order:2}
+@media (max-width:860px){.feature .wrap{grid-template-columns:1fr;gap:32px}.feature.flip .text{order:0}}
+.feature h2{font-size:clamp(2rem,4vw,3rem)}
+.feature p{color:var(--muted);font-size:1.08rem;margin:18px 0 0;max-width:32em}
+.feature ul{margin:18px 0 0;padding:0;list-style:none;color:var(--muted)}
+.feature li{padding-left:22px;position:relative;margin:6px 0}
+.feature li::before{content:"";position:absolute;left:0;top:.62em;width:10px;height:2px;background:var(--a)}
+.visual{background:var(--surface);border:1px solid var(--stroke);border-radius:20px;padding:28px;min-height:250px;display:flex;flex-direction:column;justify-content:center;gap:14px}
+
+/* segments */
+.seg{display:flex;gap:4px;height:34px}
+.seg i{flex:1;border-radius:8px;background:#2e2a40;position:relative;overflow:hidden}
+.seg i::after{content:"";position:absolute;inset:0;background:var(--grad);transform-origin:left;transform:scaleX(var(--p,0));transition:transform 1.2s var(--ease)}
+.seglegend{display:flex;justify-content:space-between;color:var(--faint);font:13px var(--mono)}
+
+/* flux vers stockage */
+.flow{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:16px}
+.node{background:var(--raise);border:1px solid var(--stroke);border-radius:14px;padding:12px 16px;font-weight:600;text-align:center}
+.node small{display:block;color:var(--faint);font-weight:400;font-size:12px}
+.pipe{height:4px;border-radius:99px;background:repeating-linear-gradient(90deg,var(--a) 0 14px,transparent 14px 26px);background-size:26px 4px;animation:pipe 1s linear infinite}
+@keyframes pipe{to{background-position:26px 0}}
+.dests{display:flex;flex-direction:column;gap:8px}
+.chip{display:inline-block;padding:6px 12px;border-radius:99px;border:1px solid var(--stroke);background:var(--bg2);font-size:13px}
+.disk{display:flex;align-items:center;gap:10px;color:var(--faint);font-size:13px}
+.disk b{color:var(--ok)}
+
+/* règle */
+.rule{background:var(--raise);border:1px solid var(--stroke);border-radius:14px;padding:16px 18px;line-height:2.1}
+.rule .k{color:var(--faint)}
+.rule .v{display:inline-block;padding:0 10px;border-radius:8px;background:#8b7bff26;color:var(--text);font-weight:600;line-height:1.8}
+.rule .s{display:inline-flex;align-items:center;gap:6px;color:var(--ok);font-weight:600}
+
+/* planificateur */
+.day{position:relative;height:56px;border-radius:12px;background:#2e2a40;overflow:hidden}
+.slot{position:absolute;top:0;bottom:0;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;color:var(--on)}
+.slot.full{background:var(--grad)}
+.slot.lim{background:#f5b84a;color:#2a1d00}
+.hours{display:flex;justify-content:space-between;color:var(--faint);font:12px var(--mono)}
+.now{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--text);box-shadow:0 0 0 3px #0e0c17}
+
+/* autres fonctions */
+.more{padding:110px 0 0}
+.more h2{font-size:clamp(1.8rem,3.4vw,2.6rem);max-width:18em}
+.list{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:0 48px;margin-top:36px}
+.list div{padding:18px 0;border-top:1px solid var(--stroke)}
+.list b{display:block;font-size:1.05rem;margin-bottom:4px}
+.list span{color:var(--muted)}
+
+/* installation */
+.install{padding:110px 0 0}
+.install h2,.ext h2,.faq h2{font-size:clamp(1.8rem,3.4vw,2.6rem)}
+.tabs{display:flex;gap:6px;margin:28px 0 0;padding:5px;background:var(--surface);border:1px solid var(--stroke);border-radius:14px;width:max-content;max-width:100%;overflow-x:auto}
+.tabs button{font:inherit;font-weight:600;color:var(--muted);background:none;border:0;border-radius:10px;padding:9px 20px;cursor:pointer;white-space:nowrap}
+.tabs button[aria-selected=true]{color:var(--on);background:var(--grad)}
+.panel{margin-top:20px;display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:40px;align-items:start}
+@media (max-width:860px){.panel{grid-template-columns:1fr}}
+.steps{counter-reset:s;list-style:none;margin:0;padding:0}
+.steps li{counter-increment:s;position:relative;padding:0 0 22px 52px}
+.steps li::before{content:counter(s);position:absolute;left:0;top:-2px;width:34px;height:34px;border-radius:10px;display:grid;place-items:center;background:var(--raise);border:1px solid var(--stroke);font:700 15px var(--display);color:var(--a)}
+.steps li:not(:last-child)::after{content:"";position:absolute;left:17px;top:36px;bottom:4px;width:1px;background:var(--stroke)}
+.aside{background:var(--surface);border:1px solid var(--stroke);border-radius:18px;padding:22px}
+.aside h3{font-size:1.15rem;margin-bottom:8px}
+.aside p{color:var(--muted);margin:0 0 14px;font-size:.98rem}
+.aside .btn{width:100%;justify-content:center}
+
+/* extension + stockages */
+.ext{padding:110px 0 0}
+.ext .wrap{display:grid;grid-template-columns:1fr 1fr;gap:56px;align-items:start}
+@media (max-width:860px){.ext .wrap{grid-template-columns:1fr}}
+.ext p{color:var(--muted)}
+.ext img{border-radius:16px;border:1px solid var(--stroke);display:block}
+.note{border:1px solid color-mix(in oklab,var(--warn) 45%,transparent);background:color-mix(in oklab,var(--warn) 8%,transparent);border-radius:14px;padding:14px 18px;color:var(--text);margin-top:18px}
+.kd{margin-top:56px}
+.kd h3{font-size:1.5rem;margin-bottom:6px}
+
+/* FAQ */
+.faq{padding:110px 0 0}
+.faq .wrap{max-width:820px}
+details{border-bottom:1px solid var(--stroke);padding:20px 0}
+summary{cursor:pointer;font-weight:650;font-size:1.08rem;list-style:none;display:flex;justify-content:space-between;gap:16px}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"+";color:var(--a);font:700 1.4rem/1 var(--display);transition:transform .3s var(--ease)}
+details[open] summary::after{transform:rotate(45deg)}
+details p{color:var(--muted);margin:12px 0 0}
+
+footer{margin-top:120px;border-top:1px solid var(--stroke);padding:36px 0 48px;color:var(--faint);font-size:.95rem}
+footer .wrap{display:flex;flex-wrap:wrap;gap:12px 28px;align-items:center}
+footer a{color:var(--muted)}
+
+/* apparition au défilement : contenu visible par défaut, l'animation ne fait qu'ajouter */
+.js .reveal{opacity:0;transform:translateY(18px);transition:opacity .8s var(--ease),transform .8s var(--ease)}
+.js .reveal.in{opacity:1;transform:none}
+@media (prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  .js .reveal{opacity:1;transform:none;transition:none}
+  .pipe{animation:none}
+  .seg i::after,.btn{transition:none}
+}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <a class="brand" href="#"><img src="icon.png" alt="">Rafale</a>
+  <nav>
+    <a href="#fonctions">Fonctions</a>
+    <a href="#installer">Installer</a>
+    <a href="#extension">Extension</a>
+    <a href="#questions">Questions</a>
+    <a class="gh" href="https://github.com/LiamJ74/rafale">GitHub</a>
+  </nav>
+</div></header>
+
+<main>
+<section class="hero"><div class="wrap">
+  <div class="reveal">
+    <h1>Tes téléchargements, <em>en rafale.</em></h1>
+    <p class="sub">Plusieurs connexions par fichier, reprise après coupure, et rangement direct dans ton kDrive, ton NAS ou ton stockage S3. Sur Mac, Windows et Android.</p>
+    <div class="cta">
+      <a class="btn primary" id="dl" href="#installer">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v12M6 11l6 6 6-6M5 20h14"/></svg>
+        <span id="dl-label">Télécharger Rafale</span> <small id="dl-sub"></small>
+      </a>
+      <a class="btn ghost" href="https://github.com/LiamJ74/rafale">Code source</a>
+    </div>
+    <p class="others" id="others">Aussi pour <a href="#" data-os="mac">macOS</a>, <a href="#" data-os="win">Windows</a> et <a href="#" data-os="and">Android</a>.</p>
+    <div class="facts"><span>Gratuit et open source</span><span>Sans compte</span><span>Aucune statistique envoyée</span></div>
+  </div>
+
+  <div class="app reveal" aria-hidden="true">
+    <div class="bar"><i class="dot"></i><i class="dot"></i><i class="dot"></i><b>Rafale</b><span class="speed" id="speed">48,2 Mo/s</span></div>
+    <div class="body">
+      <div class="side">
+        <span class="on">Tout</span><span>En cours</span><span>Terminés</span><span>En pause</span>
+        <span class="label">Stockages</span><span>kDrive</span><span>NAS (WebDAV)</span>
+      </div>
+      <div class="rows" id="rows"></div>
+    </div>
+  </div>
+</div></section>
+
+<div class="strip"><div class="wrap">
+  <span><b>macOS</b> 14+</span><span><b>Windows</b> 10 et 11</span><span><b>Android</b> 10+</span>
+  <span>Extension pour <b>Chrome, Edge, Brave, Arc, Vivaldi, Opera</b></span>
+</div></div>
+
+<section class="feature" id="fonctions"><div class="wrap">
+  <div class="text reveal">
+    <h2>Huit connexions plutôt qu'une.</h2>
+    <p>Rafale découpe chaque fichier et télécharge les morceaux en parallèle. Quand une connexion termine, elle reprend la moitié du plus gros morceau restant : personne n'attend les autres.</p>
+    <ul><li>Reprise exacte après une coupure ou un redémarrage</li><li>Limite de vitesse globale, réglable à tout moment</li><li>Torrents et liens magnet pris en charge</li></ul>
+  </div>
+  <div class="visual reveal" aria-hidden="true">
+    <div class="seg" id="seg"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+    <div class="seglegend"><span>8 connexions</span><span id="segpct">0 %</span></div>
+  </div>
+</div></section>
+
+<section class="feature flip"><div class="wrap">
+  <div class="text reveal">
+    <h2>Directement dans ton cloud, sans remplir ton disque.</h2>
+    <p>Choisis un stockage comme destination : Rafale télécharge par morceaux de 1 Go, envoie chaque morceau puis l'efface. Un fichier de 200 Go part sur ton NAS depuis un MacBook presque plein.</p>
+    <ul><li>kDrive (API Infomaniak, avec ton propre jeton)</li><li>WebDAV : Nextcloud, ownCloud, TrueNAS, Synology…</li><li>S3 : AWS, MinIO, Backblaze B2, Cloudflare R2</li><li>FTP, FTPS, SFTP</li><li>Bouton « Parcourir » pour choisir le dossier distant</li></ul>
+  </div>
+  <div class="visual reveal" aria-hidden="true">
+    <div class="flow">
+      <div class="node">Site web<small>fichier de 200 Go</small></div>
+      <div class="pipe"></div>
+      <div class="dests"><span class="chip">kDrive</span><span class="chip">NAS · WebDAV</span><span class="chip">S3</span></div>
+    </div>
+    <div class="disk">Espace local utilisé : <b>1 Go maximum</b></div>
+  </div>
+</div></section>
+
+<section class="feature"><div class="wrap">
+  <div class="text reveal">
+    <h2>Une règle par site, et tu n'y penses plus.</h2>
+    <p>Dis une fois où vont les fichiers d'un site : Rafale choisit la destination, le dossier et démarre tout seul. Filtre par type de fichier si besoin.</p>
+  </div>
+  <div class="visual reveal" aria-hidden="true">
+    <div class="rule">
+      <span class="k">Si le lien vient de</span> <span class="v">mon-tracker.org</span>
+      <span class="k">et que c'est un</span> <span class="v">.torrent</span><br>
+      <span class="k">alors l'envoyer vers</span> <span class="v">NAS · WebDAV</span> <span class="k">dans</span> <span class="v">/Torrents</span><br>
+      <span class="s">● démarrer tout de suite</span>
+    </div>
+  </div>
+</div></section>
+
+<section class="feature flip"><div class="wrap">
+  <div class="text reveal">
+    <h2>À fond la nuit, discret la journée.</h2>
+    <p>Le planificateur applique une limite de vitesse par plage horaire. En mode heures creuses, les nouveaux téléchargements attendent la prochaine plage et démarrent seuls.</p>
+  </div>
+  <div class="visual reveal" aria-hidden="true">
+    <div class="day">
+      <div class="slot full" style="left:0;width:29.2%">sans limite</div>
+      <div class="slot lim" style="left:37.5%;width:45.8%">2 Mo/s</div>
+      <div class="slot full" style="left:95.8%;width:4.2%"></div>
+      <i class="now" id="now"></i>
+    </div>
+    <div class="hours"><span>0 h</span><span>6 h</span><span>12 h</span><span>18 h</span><span>24 h</span></div>
+  </div>
+</div></section>
+
+<section class="more"><div class="wrap">
+  <h2 class="reveal">Et tout ce qu'on attend d'un vrai gestionnaire.</h2>
+  <div class="list reveal">
+    <div><b>Vérification SHA‑256</b><span>Colle la somme publiée par le site, Rafale compare. MD5 et SHA‑1 aussi.</span></div>
+    <div><b>Extraction automatique</b><span>Les zip, 7z et rar sont extraits à la fin, l'archive peut être supprimée.</span></div>
+    <div><b>Ajout en masse</b><span>Plusieurs liens d'un coup, ou un motif comme <code>photo[001-200].jpg</code>.</span></div>
+    <div><b>Presse-papiers</b><span>Copie un lien : Rafale te le propose à l'ouverture.</span></div>
+    <div><b>Vidéos des pages</b><span>Les flux détectés par l'extension se téléchargent en un clic.</span></div>
+    <div><b>Lien direct kDrive</b><span>Après l'envoi, ouvre le fichier dans kDrive en un clic.</span></div>
+    <div><b>Tuile et widget Android</b><span>Ajoute un lien depuis les réglages rapides ou l'écran d'accueil.</span></div>
+    <div><b>Barre des menus sur Mac</b><span>Fenêtre fermée, Rafale reste en haut de l'écran, hors du Dock.</span></div>
+  </div>
+</div></section>
+
+<section class="install" id="installer"><div class="wrap">
+  <h2 class="reveal">Installer Rafale</h2>
+  <div class="tabs" role="tablist">
+    <button role="tab" aria-selected="true" data-p="mac">macOS</button>
+    <button role="tab" aria-selected="false" data-p="win">Windows</button>
+    <button role="tab" aria-selected="false" data-p="and">Android</button>
+  </div>
+
+  <div class="panel" id="mac" role="tabpanel">
+    <ol class="steps">
+      <li>Ouvre <code>Rafale-macOS.dmg</code> et glisse <b>Rafale</b> dans <b>Applications</b>.</li>
+      <li>Au premier lancement, fais un clic droit sur Rafale → <b>Ouvrir</b> → <b>Ouvrir</b>. macOS le demande une seule fois, car l'app n'est pas signée par un développeur enregistré chez Apple.</li>
+      <li>Si macOS refuse encore : <b>Réglages Système → Confidentialité et sécurité</b>, tout en bas, <b>Ouvrir quand même</b>.</li>
+      <li>Rafale s'installe dans la barre des menus. Fermer la fenêtre ne coupe pas les téléchargements.</li>
+    </ol>
+    <div class="aside"><h3>macOS 14 ou plus</h3><p>Mac avec puce Apple (M1 ou plus récent).</p><a class="btn primary" href="https://github.com/LiamJ74/rafale/releases/latest/download/Rafale-macOS.dmg">Télécharger le .dmg</a></div>
+  </div>
+
+  <div class="panel" id="win" role="tabpanel" hidden>
+    <ol class="steps">
+      <li>Lance <code>Rafale-Windows-Setup.exe</code>. Pas besoin de droits administrateur : Rafale s'installe pour ton compte.</li>
+      <li>Si Windows affiche « Windows a protégé votre ordinateur » : <b>Informations complémentaires</b> → <b>Exécuter quand même</b>.</li>
+      <li>Rafale apparaît dans le menu Démarrer. Une mise à jour s'installe par-dessus, de la même façon.</li>
+      <li>Pour désinstaller : <b>Paramètres → Applications → Applications installées → Rafale</b>. Tes fichiers téléchargés sont conservés.</li>
+    </ol>
+    <div class="aside"><h3>Windows 10 et 11</h3><p>Installateur pour ton compte, désinstallable.</p><a class="btn primary" href="https://github.com/LiamJ74/rafale/releases/latest/download/Rafale-Windows-Setup.exe">Télécharger le .exe</a></div>
+  </div>
+
+  <div class="panel" id="and" role="tabpanel" hidden>
+    <ol class="steps">
+      <li>Ouvre <code>Rafale-Android.apk</code> sur ton téléphone et autorise l'installation depuis ton navigateur quand Android le demande.</li>
+      <li>Pour envoyer un lien : <b>Partager → Rafale</b>, ou copie le lien puis ouvre Rafale.</li>
+      <li>Ajoute la tuile <b>Rafale</b> aux réglages rapides et le widget à l'écran d'accueil.</li>
+      <li>Avec root et le module Vector (LSPosed), active le module Rafale : les téléchargements de ton navigateur arrivent directement dans Rafale.</li>
+    </ol>
+    <div class="aside"><h3>Android 10 ou plus</h3><p>Fichier .apk, hors Play Store.</p><a class="btn primary" href="https://github.com/LiamJ74/rafale/releases/latest/download/Rafale-Android.apk">Télécharger l'.apk</a></div>
+  </div>
+</div></section>
+
+<section class="ext" id="extension"><div class="wrap">
+  <div class="reveal">
+    <h2>L'extension navigateur</h2>
+    <p>Elle confie à Rafale les téléchargements de ton navigateur, avec les cookies du lien pour que les fichiers protégés par une connexion passent aussi. Clic droit sur un lien : <b>Télécharger avec Rafale</b>.</p>
+    <ol class="steps">
+      <li>Installe et lance Rafale une fois : il se présente aux navigateurs installés.</li>
+      <li>Dans Rafale, clique sur <b>Installer l'extension</b> et suis les étapes (mode développeur de <code>chrome://extensions</code>, puis <b>Charger l'extension non empaquetée</b>).</li>
+      <li>Épingle l'icône Rafale : elle coupe l'interception et règle la taille minimale.</li>
+    </ol>
+    <p class="note">Bientôt sur le Chrome Web Store et Edge Add-ons, pour une installation en un clic.</p>
+  </div>
+  <div class="reveal"><img src="screenshots/popup-fr.png" alt="Menu de l'extension Rafale : interception activée à partir de 1 Mo, deux vidéos détectées sur la page" width="640" height="564" loading="lazy"></div>
+
+  <div class="kd reveal">
+    <h3>Brancher ton kDrive</h3>
+    <ol class="steps">
+      <li>Crée un jeton dans le Manager Infomaniak, page <a href="https://manager.infomaniak.com/v3/ng/profile/user/token/list" rel="noopener">Jetons d'API</a>, avec la portée <b>kDrive</b>.</li>
+      <li>Repère l'<b>ID du drive</b> : le nombre dans l'adresse de kDrive ouvert dans ton navigateur, <code>…/drive/<b>123456</b>/…</code></li>
+      <li>Dans Rafale, ajoute un stockage <b>kDrive</b>, colle l'ID et le jeton, <b>Tester la connexion</b>, <b>Enregistrer</b>. Le jeton reste sur ton appareil.</li>
+    </ol>
+  </div>
+</div></section>
+
+<section class="faq" id="questions"><div class="wrap">
+  <h2 class="reveal">Questions</h2>
+  <details><summary>Un téléchargement a été coupé : je perds tout ?</summary><p>Non. Si le serveur accepte la reprise, Rafale repart d'où il s'était arrêté, même après un redémarrage de l'ordinateur.</p></details>
+  <details><summary>Un site demande une connexion et le téléchargement échoue</summary><p>Lance-le depuis le navigateur avec l'extension active : elle transmet les cookies du lien. Un lien copié à la main n'a pas ces cookies.</p></details>
+  <details><summary>L'extension ne trouve pas Rafale</summary><p>Lance Rafale une fois après l'installation, puis redémarre le navigateur.</p></details>
+  <details><summary>Firefox est pris en charge ?</summary><p>Pas encore : l'extension fonctionne avec les navigateurs basés sur Chromium (Chrome, Edge, Brave, Arc, Vivaldi, Opera…).</p></details>
+  <details><summary>Où vont mes données ?</summary><p>Nulle part ailleurs que sur ton appareil et les stockages que tu configures. Pas de compte, pas de serveur Rafale, pas de statistiques. <a href="https://github.com/LiamJ74/rafale/blob/main/PRIVACY.md">Politique de confidentialité</a>.</p></details>
+</div></section>
+</main>
+
+<footer><div class="wrap">
+  <a class="brand" href="#"><img src="icon.png" alt="">Rafale</a>
+  <span>Logiciel libre, licence MIT</span>
+  <a href="https://github.com/LiamJ74/rafale">GitHub</a>
+  <a href="https://github.com/LiamJ74/rafale/releases">Toutes les versions</a>
+</div></footer>
+
+<script>
+document.documentElement.classList.add('js');
+const REL = 'https://github.com/LiamJ74/rafale/releases/latest/download/';
+const OS = {
+  mac: ['Télécharger pour macOS', '.dmg', REL + 'Rafale-macOS.dmg'],
+  win: ['Télécharger pour Windows', '.exe', REL + 'Rafale-Windows-Setup.exe'],
+  and: ['Télécharger pour Android', '.apk', REL + 'Rafale-Android.apk'],
+};
+const ua = navigator.userAgent;
+const mine = /Android/.test(ua) ? 'and' : /Windows/.test(ua) ? 'win' : /Mac/.test(ua) && !/iPhone|iPad/.test(ua) ? 'mac' : null;
+
+function tab(p) {
+  document.querySelectorAll('.tabs button').forEach(b => {
+    const on = b.dataset.p === p; b.setAttribute('aria-selected', on); document.getElementById(b.dataset.p).hidden = !on;
+  });
+}
+document.querySelectorAll('.tabs button').forEach(b => b.addEventListener('click', () => tab(b.dataset.p)));
+document.querySelectorAll('[data-os]').forEach(a => a.addEventListener('click', e => {
+  e.preventDefault(); tab(a.dataset.os); document.getElementById('installer').scrollIntoView();
+}));
+if (mine) {
+  tab(mine);
+  const [label, ext, href] = OS[mine];
+  document.getElementById('dl-label').textContent = label;
+  document.getElementById('dl-sub').textContent = ext;
+  document.getElementById('dl').href = href;
+  const names = { mac: 'macOS', win: 'Windows', and: 'Android' };
+  const rest = Object.keys(OS).filter(k => k !== mine);
+  document.getElementById('others').innerHTML = 'Aussi pour ' + rest.map(k => `<a href="#installer" data-os="${k}">${names[k]}</a>`).join(' et ') + ', ou <a href="#installer">les instructions</a>.';
+  document.querySelectorAll('#others [data-os]').forEach(a => a.addEventListener('click', () => tab(a.dataset.os)));
+}
+
+// barre du haut
+const top_ = document.querySelector('.top');
+addEventListener('scroll', () => top_.classList.toggle('scrolled', scrollY > 8), { passive: true });
+
+// apparitions
+const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { threshold: .15 });
+document.querySelectorAll('.reveal').forEach(el => io.observe(el));
+
+// fausse fenêtre : trois téléchargements qui avancent
+const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const jobs = [
+  { n: 'ubuntu-26.04-desktop-amd64.iso', size: 6.1, p: .42, v: 21, c: '#8B7BFF', x: 'ISO', dest: '' },
+  { n: 'Rushes-tournage-4K.zip', size: 48.3, p: .17, v: 19, c: '#45B4F8', x: 'ZIP', dest: 'kDrive' },
+  { n: 'Concert-2026.mkv', size: 14.8, p: .71, v: 8, c: '#F5B84A', x: 'MKV', dest: 'NAS' },
+];
+const rows = document.getElementById('rows');
+const fmt = n => n.toLocaleString('fr-FR', { maximumFractionDigits: 1, minimumFractionDigits: 1 });
+function draw() {
+  rows.innerHTML = jobs.map(j => {
+    const done = j.p >= 1, segs = 6;
+    const bars = Array.from({ length: segs }, (_, i) => `<i style="width:calc((100% - ${(segs - 1) * 2}px)/${segs} * ${Math.max(0, Math.min(1, j.p * segs - i))})"></i>`).join('');
+    return `<div class="row"><div class="ico" style="background:${j.c}">${j.x}</div>
+      <div><div class="name">${j.n}${j.dest ? `<span class="tag">→ ${j.dest}</span>` : ''}${done ? '<span class="tag ok">terminé</span>' : ''}</div>
+      <div class="meta">${fmt(j.size * Math.min(j.p, 1))} / ${fmt(j.size)} Go · ${done ? 'SHA‑256 vérifié' : fmt(j.v) + ' Mo/s · 8 connexions'}</div></div>
+      <div class="pct">${Math.floor(Math.min(j.p, 1) * 100)} %</div><div class="prog">${bars}</div></div>`;
+  }).join('');
+  document.getElementById('speed').textContent = fmt(jobs.reduce((s, j) => s + (j.p < 1 ? j.v : 0), 0)) + ' Mo/s';
+}
+draw();
+if (!still) setInterval(() => {
+  jobs.forEach(j => { j.v = Math.max(4, j.v + (Math.random() - .5) * 3); j.p += j.v / 1024 / j.size * 6; if (j.p > 1.25) j.p = 0; });
+  draw();
+}, 600);
+
+// segments
+const segs = [...document.querySelectorAll('#seg i')];
+let t = 0;
+function seg() {
+  t = (t + 1) % 14;
+  const p = Math.min(1, t / 10);
+  segs.forEach((s, i) => s.style.setProperty('--p', Math.min(1, p * (1.15 - i * .03) + (i % 3) * .02 * (p < 1))));
+  document.getElementById('segpct').textContent = Math.round(p * 100) + ' %';
+}
+if (still) { segs.forEach(s => s.style.setProperty('--p', .7)); document.getElementById('segpct').textContent = '70 %'; }
+else setInterval(seg, 700);
+
+// heure actuelle sur le planificateur
+const d = new Date();
+document.getElementById('now').style.left = ((d.getHours() * 60 + d.getMinutes()) / 1440 * 100) + '%';
+</script>
+</body>
+</html>
