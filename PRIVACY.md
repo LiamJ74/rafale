@@ -1,6 +1,6 @@
 # Privacy policy — Rafale browser extension
 
-_Last updated: 28 November 2026_
+_Last updated: 30 November 2026_
 
 The Rafale extension sends downloads from your browser to the Rafale app installed **on the same computer**. It has no server, no account, no analytics and no tracking.
 
@@ -15,7 +15,7 @@ This data never leaves your computer through the extension. Rafale then download
 
 ## What is stored
 
-- Your two extension settings (interception on/off, minimum size) in the browser's local extension storage.
+- Your extension settings (interception on/off, minimum size, theme) in the browser's local extension storage.
 - The list of video stream URLs detected in each open tab, in session storage. It is cleared when the tab navigates or closes.
 
 Nothing else is stored, and nothing is sold, shared or sent to the developer or any third party.

@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Privacy policy — Rafale browser extension</title>
+<link rel="icon" href="../icon.png">
+<style>
+:root{--bg:#0E0C17;--surface:#1B1828;--stroke:#2E2A40;--text:#EEEAF8;--muted:#A8A2C0;--b:#45B4F8}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:17px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,system-ui,sans-serif}
+main{max-width:760px;margin:0 auto;padding:48px 24px 72px}
+a{color:var(--b)}
+h1{font-size:2rem;line-height:1.15;margin:0 0 6px}
+h2{font-size:1.3rem;margin:36px 0 10px}
+p,li{color:var(--muted)}
+strong{color:var(--text)}
+.date{font-size:.95rem}
+.table{overflow-x:auto}
+table{border-collapse:collapse;width:100%;margin-top:8px}
+th,td{text-align:left;vertical-align:top;padding:10px 12px;border-bottom:1px solid var(--stroke)}
+th{color:var(--text)}
+td{color:var(--muted)}
+code{font:.9em ui-monospace,Menlo,Consolas,monospace;background:var(--surface);border:1px solid var(--stroke);border-radius:6px;padding:1px 6px;color:var(--text)}
+.back{display:inline-block;margin-bottom:28px;text-decoration:none}
+</style>
+</head>
+<body>
+<main>
+<a class="back" href="../">← Rafale</a>
+<h1>Privacy policy — Rafale browser extension</h1>
+<p class="date">Last updated: 30 November 2026</p>
+
+<p>The Rafale extension sends downloads from your browser to the Rafale app installed <strong>on the same computer</strong>. It has no server, no account, no analytics and no tracking.</p>
+
+<h2>What the extension handles</h2>
+<p>When you start a download (or choose <strong>Download with Rafale</strong> from the right‑click menu, or pick a detected video stream), the extension passes the following to the Rafale app on your computer through the browser's native messaging channel:</p>
+<ul>
+  <li>the download URL, the page it came from (referrer) and the suggested file name and size;</li>
+  <li>the cookies the browser holds <strong>for that download URL only</strong>, and the browser's user agent, so that downloads requiring a login keep working in Rafale.</li>
+</ul>
+<p>This data never leaves your computer through the extension. Rafale then downloads the file from its original website, as your browser would have.</p>
+
+<h2>What is stored</h2>
+<ul>
+  <li>Your extension settings (interception on/off, minimum size, theme) in the browser's local extension storage.</li>
+  <li>The list of video stream URLs detected in each open tab, in session storage. It is cleared when the tab navigates or closes.</li>
+</ul>
+<p>Nothing else is stored, and nothing is sold, shared or sent to the developer or any third party.</p>
+
+<h2>Permissions and why they are needed</h2>
+<div class="table"><table>
+  <tr><th>Permission</th><th>Why</th></tr>
+  <tr><td><code>downloads</code></td><td>See a new download before the "Save as" dialog and hand it to Rafale instead.</td></tr>
+  <tr><td><code>nativeMessaging</code></td><td>Talk to the Rafale app installed on your computer.</td></tr>
+  <tr><td><code>cookies</code></td><td>Forward the cookies of the download URL so protected downloads still work.</td></tr>
+  <tr><td><code>contextMenus</code></td><td>The "Download with Rafale" right‑click entry.</td></tr>
+  <tr><td><code>webRequest</code> + access to all sites</td><td>Detect video streams (<code>.m3u8</code>) on the page you are watching. Requests are only read, never modified or blocked.</td></tr>
+  <tr><td><code>storage</code></td><td>Remember your settings.</td></tr>
+</table></div>
+
+<h2>Contact</h2>
+<p>Questions: open an issue at <a href="https://github.com/LiamJ74/rafale/issues">github.com/LiamJ74/rafale/issues</a>.</p>
+</main>
+</body>
+</html>
