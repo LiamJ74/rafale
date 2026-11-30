@@ -6,7 +6,7 @@ enum NativeHost {
     static let legacyName = "com.liam.rafale"
     static let chromeExtensionID = "dkiljjhljialmobebpknmeofpdcilllm"   // fixé par "key" dans extension/manifest.json
     /// Extension autorisée : chargée depuis le dossier (ID fixé par "key"), Edge Add-ons, Chrome Web Store
-    static let extensionIDs = [chromeExtensionID, "lihheeahhabbdlcpndgbbblikcnnghdl"]
+    static let extensionIDs = [chromeExtensionID, "lihheeahhabbdlcpndgbbblikcnnghdl", "paelfkfgihidmlcjbjpimmgagaipncfe"]
 
     static let chromiumDirs = [
         "Google/Chrome", "Google/Chrome Beta", "Chromium", "BraveSoftware/Brave-Browser",
