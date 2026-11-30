@@ -15,9 +15,12 @@ func render(_ px: Int) -> Data {
     let ctx = NSGraphicsContext.current!.cgContext
 
     // Windows : presque plein cadre (les petites tailles restent lisibles)
-    let inset = px <= 32 ? 0 : s * 0.04
+    // 256 px : carré plein bord à bord. macOS (Finder via Parallels) pose les icônes Windows sur un carreau blanc
+    // arrondi : sans transparence il n'y a plus de bord blanc ; Windows n'utilise cette taille qu'en « très grandes icônes »
+    let full = px >= 256
+    let inset = px <= 32 || full ? 0 : s * 0.04
     let rect = CGRect(x: inset, y: inset, width: s - 2 * inset, height: s - 2 * inset)
-    let radius = rect.width * 0.225
+    let radius = full ? 0 : rect.width * 0.225
     let path = CGPath(roundedRect: rect, cornerWidth: radius, cornerHeight: radius, transform: nil)
 
     ctx.saveGState()

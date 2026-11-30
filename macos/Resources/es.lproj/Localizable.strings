@@ -329,3 +329,7 @@
 "Destination" = "Destino";
 "Démarrer sans demander" = "Iniciar sin preguntar";
 "Sinon la fenêtre « Lien capturé » s'ouvre avec cette destination" = "Si no, la ventana «Enlace capturado» se abre con este destino";
+
+"Afficher Rafale" = "Mostrar Rafale";
+"Quitter Rafale" = "Salir de Rafale";
+"%lld en cours  ·  %@" = "%lld en curso  ·  %@";
