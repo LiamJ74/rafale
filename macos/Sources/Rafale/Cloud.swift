@@ -108,6 +108,7 @@ struct CloudUpload: Codable, Identifiable, Equatable {
     var error: String? = nil
     var deleteLocalAfter = false
     var source: UUID? = nil          // entrée d'historique d'origine (regroupe les envois d'un même téléchargement)
+    var fileId: String? = nil        // kDrive : id du fichier créé (lien direct)
 
     init(name: String, localPath: String, storageID: UUID, key: String, size: Int64, deleteLocalAfter: Bool) {
         self.name = name; self.localPath = localPath; self.storageID = storageID
@@ -119,7 +120,7 @@ struct CloudUpload: Codable, Identifiable, Equatable {
         name = v(.name, ""); localPath = v(.localPath, ""); storageID = v(.storageID, UUID())
         key = v(.key, ""); size = v(.size, 0); sent = v(.sent, 0); id = v(.id, UUID())
         date = v(.date, Date()); state = v(.state, .failed); error = v(.error, nil)
-        deleteLocalAfter = v(.deleteLocalAfter, false); source = v(.source, nil)
+        deleteLocalAfter = v(.deleteLocalAfter, false); source = v(.source, nil); fileId = v(.fileId, nil)
     }
     var progress: Double { size > 0 ? Double(sent) / Double(size) : 0 }
 }
@@ -272,6 +273,7 @@ final class ChunkResume: Codable, @unchecked Sendable {
     var started = false             // FTP/SFTP/WebDAV : un essai a déjà écrit côté serveur
     var offset: Int64 = 0           // octets confirmés côté serveur
     var method: String? = nil       // WebDAV : méthode figée au départ
+    var fileId: String? = nil       // kDrive : id du fichier créé (lien direct)
     init() {}
 }
 
@@ -981,12 +983,28 @@ struct KDriveBackend: CloudBackend {
     }
 
     func upload(file: URL, size len: Int64, key: String, progress: @escaping @Sendable (Int64) -> Void) async throws {
-        if len > size { return try await putChunk(file: file, key: key, part: 1, offset: 0, total: len, resume: ChunkResume(), progress: progress) }
+        _ = try await uploadFile(file: file, size: len, key: key, progress: progress)
+    }
+
+    /// Envoi complet ; renvoie l'id du fichier créé (lien direct).
+    func uploadFile(file: URL, size len: Int64, key: String, progress: @escaping @Sendable (Int64) -> Void) async throws -> String? {
+        if len > size {
+            let r = ChunkResume()
+            try await putChunk(file: file, key: key, part: 1, offset: 0, total: len, resume: r, progress: progress)
+            return r.fileId
+        }
         // petit fichier : envoi en une requête
         var q = ["directory_id=\(Self.root)"]
         if !dirOf(key).isEmpty { q.append("directory_path=" + Self.enc(dirOf(key))) }
         q += ["file_name=" + Self.enc((key as NSString).lastPathComponent), "total_size=\(len)", "conflict=version"]
-        try await call("POST", "\(api)/3/drive/\(try drive)/upload?" + q.joined(separator: "&"), file: file, progress: progress)
+        return Self.fileId(try await call("POST", "\(api)/3/drive/\(try drive)/upload?" + q.joined(separator: "&"), file: file, progress: progress))
+    }
+
+    /// Réponse de /upload (data = fichier) ou de /finish (data.file) → id du fichier.
+    static func fileId(_ d: Any?) -> String? {
+        guard let o = d as? [String: Any] else { return nil }
+        let id = ((o["file"] as? [String: Any]) ?? o)["id"] as? Int ?? 0
+        return id > 0 ? String(id) : nil
     }
 
     func putChunk(file: URL, key: String, part: Int, offset: Int64, total: Int64, resume: ChunkResume) async throws {
@@ -1024,7 +1042,7 @@ struct KDriveBackend: CloudBackend {
             sent += count
         } while sent < len
         if offset + len >= total {
-            try await call("POST", "\(api)/3/drive/\(d)/upload/session/\(token)/finish", json: "{}")
+            resume.fileId = Self.fileId(try await call("POST", "\(api)/3/drive/\(d)/upload/session/\(token)/finish", json: "{}"))
             resume.uploadId = nil
         }
     }
@@ -1072,8 +1090,11 @@ struct KDriveBackend: CloudBackend {
         try await call("DELETE", "\(api)/2/drive/\(try drive)/files/\(id)")   // vers la corbeille kDrive
     }
 
-    /// Pas d'appel réseau : lien vers le drive. ponytail: lien du fichier = garder son id à la fin de l'envoi.
+    /// Pas d'appel réseau : lien vers le drive ; vers le fichier avec son id gardé à la fin de l'envoi.
     func link(key: String) throws -> URL { URL(string: "https://ksuite.infomaniak.com/kdrive/app/drive/\(try drive)")! }
+    func link(key: String, fileId: String?) throws -> URL {
+        try fileId.map { try link(key: key).appendingPathComponent("redirect/" + $0) } ?? link(key: key)
+    }
 
     // ponytail: 1000 premiers éléments du dossier, paginer (cursor) si besoin
     func dirs(_ folder: String) async throws -> [String] {
@@ -1175,7 +1196,7 @@ final class Cloud: ObservableObject {
     func directDone(_ f: Finished, storage s: CloudStorage) {
         var u = CloudUpload(name: f.name, localPath: "", storageID: s.id, key: f.remoteKey ?? s.key(for: f.name),
                             size: f.size, deleteLocalAfter: false)
-        u.source = f.id; u.state = .done; u.sent = f.size
+        u.source = f.id; u.state = .done; u.sent = f.size; u.fileId = f.remoteFileId
         uploads.insert(u, at: 0)
         saveUploads()
     }
@@ -1241,10 +1262,11 @@ final class Cloud: ObservableObject {
         }
     }
 
-    func link(_ u: CloudUpload) -> String? { link(storage: u.storageID, key: u.key) }
-    func link(storage id: UUID, key: String) -> String? {
+    func link(_ u: CloudUpload) -> String? { link(storage: u.storageID, key: u.key, fileId: u.fileId) }
+    func link(storage id: UUID, key: String, fileId: String? = nil) -> String? {
         guard let s = storage(id) else { return nil }
-        return (try? backend(s).link(key: key))?.absoluteString
+        let b = backend(s)
+        return (try? (b as? KDriveBackend)?.link(key: key, fileId: fileId) ?? b.link(key: key))?.absoluteString
     }
 
     private func update(_ id: UUID, _ f: (inout CloudUpload) -> Void) {
@@ -1276,10 +1298,11 @@ final class Cloud: ObservableObject {
         let b = backend(s, secret: secret ?? ""), file = URL(fileURLWithPath: u.localPath)
         tasks[id] = Task {
             do {
-                try await b.upload(file: file, size: u.size, key: u.key) { sent in
-                    Task { @MainActor in Cloud.shared.progress(id, sent) }
-                }
-                update(id) { $0.state = .done; $0.sent = $0.size }
+                let progress: @Sendable (Int64) -> Void = { sent in Task { @MainActor in Cloud.shared.progress(id, sent) } }
+                var fileId: String?
+                if let k = b as? KDriveBackend { fileId = try await k.uploadFile(file: file, size: u.size, key: u.key, progress: progress) }
+                else { try await b.upload(file: file, size: u.size, key: u.key, progress: progress) }
+                update(id) { $0.state = .done; $0.sent = $0.size; $0.fileId = fileId }
                 saveUploads()
                 Store.shared.notify(String(localized: "Envoi terminé"), "\(u.name) → \(s.displayName)")
                 deleteLocalIfDone(u)
@@ -1392,10 +1415,13 @@ enum CloudCheck {
                     let key = s.key(for: file.lastPathComponent)
                     print(s.kind != .s3 ? "mode : \(s.kind.title)" : size > Cloud.multipartThreshold ? "mode : multipart" : "mode : PUT simple")
                     let t = Date(), seen = Seen()
-                    try await b.upload(file: file, size: size, key: key) { seen.add($0) }
+                    var link = try b.link(key: key)
+                    if let k = b as? KDriveBackend {
+                        link = try k.link(key: key, fileId: try await k.uploadFile(file: file, size: size, key: key) { seen.add($0) })
+                    } else { try await b.upload(file: file, size: size, key: key) { seen.add($0) } }
                     print("progression : \(seen.count) remontées, dernière \(seen.last) octets")
                     print(String(format: "envoyé : %@ (%lld octets, %.1f s)", key, size, Date().timeIntervalSince(t)))
-                    print("lien : \(try b.link(key: key).absoluteString)")
+                    print("lien : \(link.absoluteString)")
                 }
             } catch { print("ÉCHEC : \(error.localizedDescription)"); code = 1 }
             done.signal()

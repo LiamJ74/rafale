@@ -210,11 +210,11 @@ final class Chunker {
     }
     func save() { try? JSONEncoder().encode(jobs).write(to: url) }
 
-    /// Mode morceaux si le serveur accepte les plages, la taille dépasse un morceau et le stockage sait ajouter. false = aria2.
-    func add(_ r: AddRequest, url: String, storage: CloudStorage, headers: [String: String], connections: Int) async -> Bool {
+    /// Mode morceaux si le serveur accepte les plages, la taille dépasse un morceau et le stockage sait ajouter : id de la ligne ; nil = aria2.
+    func add(_ r: AddRequest, url: String, storage: CloudStorage, headers: [String: String], connections: Int) async -> String? {
         guard (r.sha256 ?? "").isEmpty, let u = URL(string: url),
               let p = await ChunkEngine.probe(u, headers: headers), p.total > directChunk,
-              await Cloud.shared.chunkable(storage) else { return false }
+              await Cloud.shared.chunkable(storage) else { return nil }
         let name = r.filename.flatMap { $0.isEmpty ? nil : $0 } ?? p.name
             ?? u.lastPathComponent.removingPercentEncoding.flatMap { $0.isEmpty || $0 == "/" ? nil : $0 } ?? "download"
         var j = ChunkJob(url: url, name: name.replacingOccurrences(of: "/", with: "-"), headers: headers, storageID: storage.id,
@@ -224,7 +224,7 @@ final class Chunker {
         jobs.append(j)
         save()
         if j.state == "active" { start(j.id) }
-        return true
+        return j.jobID
     }
 
     private func update(_ id: UUID, _ f: (inout ChunkJob) -> Void) {
@@ -266,7 +266,7 @@ final class Chunker {
         jobs.removeAll { $0.id == id }
         save()
         var f = Finished(name: j.name, url: j.url, path: "", size: j.total)
-        f.storageID = s.id; f.remoteKey = s.key(for: j.name)
+        f.storageID = s.id; f.remoteKey = s.key(for: j.name); f.remoteFileId = j.resume.fileId
         Store.shared.history.insert(f, at: 0)
         Store.shared.saveHistory()
         Cloud.shared.directDone(f, storage: s)

@@ -78,7 +78,7 @@
                     <ContextMenu>
                         <MenuItem Header="{local:T 'Envoyer vers…'}" Click="SendTo_Click"/>
                         <Separator/>
-                        <MenuItem Header="{local:T 'Calculer le SHA-256'}" Click="Sha_Click"/>
+                        <MenuItem Header="{local:T 'SHA-256 et vérification'}" Click="Sha_Click"/>
                         <MenuItem Header="{local:T 'Copier le SHA-256'}" Click="CopySha_Click" Visibility="{Binding ShaVis}"/>
                         <MenuItem Header="{local:T 'Copier le lien'}" Click="CopyLink_Click"/>
                         <Separator/>
@@ -301,6 +301,21 @@
                         <TextBlock Style="{StaticResource Icon}" Text="&#xEA39;" Foreground="{DynamicResource Danger}" FontSize="14" Margin="0,0,10,0"/>
                         <TextBlock x:Name="FatalText" TextWrapping="Wrap"/>
                     </StackPanel>
+                </Border>
+
+                <!-- lien copié : proposé à l'activation de la fenêtre -->
+                <Border x:Name="ClipBanner" DockPanel.Dock="Top" Visibility="Collapsed" Margin="24,0,24,12" Padding="12,8" CornerRadius="10"
+                        Background="{DynamicResource Highlight}" BorderBrush="{DynamicResource AccentLine}" BorderThickness="1">
+                    <DockPanel>
+                        <Button DockPanel.Dock="Right" Style="{StaticResource Round}" Width="22" Height="22" FontSize="8" Content="&#xE711;" Margin="8,0,0,0"
+                                Click="ClipClose_Click" AutomationProperties.Name="{local:T Ignorer}" ToolTip="{local:T Ignorer}" VerticalAlignment="Center"/>
+                        <Button DockPanel.Dock="Right" Style="{StaticResource Primary}" Content="{local:T Ajouter}" Click="ClipAdd_Click" VerticalAlignment="Center"/>
+                        <TextBlock Style="{StaticResource Icon}" Text="&#xE71B;" Foreground="{DynamicResource Accent}" FontSize="14" Margin="0,0,10,0" VerticalAlignment="Center"/>
+                        <StackPanel VerticalAlignment="Center" Margin="0,0,10,0">
+                            <TextBlock Text="{local:T 'Lien copié'}" FontSize="12" FontWeight="SemiBold"/>
+                            <TextBlock x:Name="ClipText" FontSize="11" Foreground="{DynamicResource Muted}" TextTrimming="CharacterEllipsis"/>
+                        </StackPanel>
+                    </DockPanel>
                 </Border>
 
                 <Grid>

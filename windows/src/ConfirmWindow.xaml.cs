@@ -16,7 +16,8 @@ public partial class ConfirmWindow : Window
 
     public static void Show(AddRequest r)
     {
-        if (!Store.Shared.Settings.AskBeforeDownload) { StartedToast.Show(r); return; }
+        // règle par site : destination pré-remplie ; « sans demander » = départ direct, comme sans confirmation
+        if (Store.Shared.ApplyRule(r)?.Auto == true || !Store.Shared.Settings.AskBeforeDownload) { StartedToast.Show(r); return; }
         var w = new ConfirmWindow(r);
         if (open.LastOrDefault() is { } last)
         {
@@ -35,7 +36,7 @@ public partial class ConfirmWindow : Window
         Theme.TitleBar(this, "bg");
         KeyDown += (_, e) => { if (e.Key == System.Windows.Input.Key.Escape) Close(); };
         req = r;
-        dir = Store.Shared.Settings.DefaultDir;
+        dir = r.Dir ?? Store.Shared.Settings.DefaultDir;
         DirText.Text = dir;
         ConnText.Text = L10n.P("%lld connexions", Store.Shared.Settings.Connections);
         string guess = "";
@@ -43,6 +44,7 @@ public partial class ConfirmWindow : Window
             guess = Uri.UnescapeDataString(Path.GetFileName(u.AbsolutePath));
         NameBox.Text = string.IsNullOrEmpty(r.Filename) ? guess : r.Filename;
         Destinations.Fill(Dest, DestRow);
+        if (Destinations.Select(Dest, r.Storage) && r.RemoteFolder != null) RemoteBox.Text = r.RemoteFolder;
         Loaded += (_, _) => { NameBox.Focus(); NameBox.SelectAll(); };
     }
 

@@ -6,8 +6,10 @@ import SwiftUI
 enum ConfirmPanel {
     private static var open: [NSPanel] = []
 
-    static func show(_ req: AddRequest) {
-        if !Store.shared.settings.askBeforeDownload { StartedToast.show(req); return }
+    static func show(_ request: AddRequest) {
+        // règle par site : destination pré-remplie ; « sans demander » = départ direct comme sans confirmation
+        let (req, auto) = Store.shared.withRule(request)
+        if !Store.shared.settings.askBeforeDownload || auto { StartedToast.show(req); return }
         let panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 500, height: 228),
                             styleMask: [.titled, .closable, .fullSizeContentView],
                             backing: .buffered, defer: false)
@@ -125,14 +127,20 @@ struct ConfirmView: View {
         .background(Backdrop())
         .foregroundStyle(Theme.text)
         .onExitCommand { close() }
-        .onChange(of: dest) { folder = cloud.storage(UUID(uuidString: dest) ?? UUID())?.folder ?? "" }
+        .onChange(of: dest) { folder = folderFor(dest) }
         .onAppear {
-            dir = store.settings.defaultDir
-            dest = cloud.directTargets.contains { $0.id.uuidString == store.settings.defaultStorage } ? store.settings.defaultStorage : ""
-            folder = cloud.storage(UUID(uuidString: dest) ?? UUID())?.folder ?? ""
+            dir = req.dir ?? store.settings.defaultDir
+            dest = req.storage ?? (cloud.directTargets.contains { $0.id.uuidString == store.settings.defaultStorage } ? store.settings.defaultStorage : "")
+            folder = folderFor(dest)
             name = req.filename.flatMap { $0.isEmpty ? nil : $0 }
                 ?? URL(string: req.url)?.lastPathComponent.removingPercentEncoding ?? ""
         }
+    }
+
+    /// Dossier distant : celui de la règle pour sa destination, sinon celui du stockage.
+    private func folderFor(_ dest: String) -> String {
+        if dest == req.storage, let f = req.remoteFolder { return f }
+        return cloud.storage(UUID(uuidString: dest) ?? UUID())?.folder ?? ""
     }
 
     private func start(paused: Bool) {

@@ -145,6 +145,7 @@ struct ContentView: View {
             VStack(spacing: 0) {
                 header
                 if let f = store.fatal { FatalBanner(message: f).padding(.horizontal, 24).padding(.bottom, 12) }
+                ClipboardBanner()
                 content
                 StatusBar()
             }
@@ -344,10 +345,13 @@ struct SpeedCard: View {
             }
             .animation(.easeOut(duration: 0.2), value: store.totalSpeed)
             Sparkline(samples: store.speedSamples).frame(height: 34)
+            if store.jobs.contains(where: store.isHeld) {
+                Text("En attente des heures creuses").font(.system(size: 11)).foregroundStyle(Theme.warning)
+            }
             SettingsLink {
                 HStack(spacing: 6) {
                     Image(systemName: "gauge.with.dots.needle.33percent").font(.system(size: 11))
-                    Text(store.settings.speedLimitKBs.map { String(localized: "Limité à \(fmtBytes(Int64($0) * 1024))/s") }
+                    Text(store.settings.limitAt(minuteNow()).map { String(localized: "Limité à \(fmtBytes(Int64($0) * 1024))/s") }
                          ?? String(localized: "Sans limite"))
                         .font(.system(size: 11, weight: .medium))
                     Spacer()
@@ -446,7 +450,7 @@ struct JobRow: View {
                 Text(fmtSpeed(job.speed)).font(.system(size: 13, weight: .bold, design: .rounded)).foregroundStyle(Theme.info)
             }
             .monospacedDigit()
-        case "paused": badge("En pause", Theme.warning)
+        case "paused": store.isHeld(job) ? badge("En attente", Theme.info) : badge("En pause", Theme.warning)
         case "waiting": badge("En attente", Theme.info)
         case "error": badge("Échec", Theme.danger)
         default: EmptyView()
@@ -496,7 +500,7 @@ struct JobRow: View {
         let size = job.total > 0 ? String(localized: "\(fmtBytes(job.done)) sur \(fmtBytes(job.total))") : fmtBytes(job.done)
         switch job.status {
         case "error": return job.error ?? String(localized: "Erreur inconnue")
-        case "paused": return size
+        case "paused": return store.isHeld(job) ? String(localized: "En attente des heures creuses") : size
         case "waiting": return String(localized: "Démarre dès qu'une place se libère")
         default:
             if job.isHLS { return String(localized: "Flux vidéo · \(fmtBytes(job.done)) reçus") }
@@ -579,6 +583,7 @@ struct DoneRow: View {
     @State private var sendItems: [Finished] = []
     @State private var showSend = false
     @State private var confirmRemove = false
+    @State private var showSum = false
 
     private var selected: Bool { store.selectedDone.contains(item.id) }
 
@@ -619,6 +624,7 @@ struct DoneRow: View {
             if selected { store.selectedDone.remove(item.id) } else { store.selectedDone.insert(item.id) }
         })
         .sheet(isPresented: $showSend) { SendToSheet(items: sendItems).environmentObject(cloud) }
+        .sheet(isPresented: $showSum) { SumSheet(item: item).environmentObject(store) }
         .contextMenu {
             Button(selected && store.selectedDone.count > 1
                    ? String(localized: "Envoyer \(store.selectedDone.count) fichiers vers…") : String(localized: "Envoyer vers…")) {
@@ -626,7 +632,7 @@ struct DoneRow: View {
                 showSend = true
             }
             Divider()
-            Button("Calculer le SHA-256") { store.computeSHA(item) }
+            if remote == nil { Button("SHA-256 et vérification…") { showSum = true } }
             if let h = item.sha256 { Button("Copier le SHA-256") { copy(h) } }
             Button("Copier le lien") { copy(item.url) }
             Divider()
@@ -644,7 +650,10 @@ struct DoneRow: View {
     /// Téléchargé directement dans un stockage : l'entrée pointe vers le fichier distant.
     private var remote: CloudStorage? { item.storageID.flatMap { cloud.storage($0) } }
     private func copyRemote() {
-        if let id = item.storageID, let k = item.remoteKey, let l = cloud.link(storage: id, key: k) { copy(l) }
+        guard let id = item.storageID, let k = item.remoteKey else { return }
+        // kDrive : id du fichier gardé à la fin de l'envoi (mode morceaux : sur l'entrée ; sinon : sur l'envoi)
+        let fileId = item.remoteFileId ?? cloud.uploads.first { $0.source == item.id && $0.storageID == id }?.fileId
+        if let l = cloud.link(storage: id, key: k, fileId: fileId) { copy(l) }
     }
     private func open() {
         if remote != nil { copyRemote() } else { NSWorkspace.shared.open(URL(fileURLWithPath: item.path)) }
@@ -757,7 +766,7 @@ struct StatusBar: View {
             Circle().fill(store.activeCount > 0 ? Theme.success : Theme.faint).frame(width: 6, height: 6)
             Text("\(store.activeCount) en cours  ·  \(store.waitingCount) en attente  ·  \(fmtSpeed(store.totalSpeed))")
                 .monospacedDigit()
-            Text(store.settings.speedLimitKBs.map { String(localized: "limite \(fmtBytes(Int64($0) * 1024))/s") }
+            Text(store.settings.limitAt(minuteNow()).map { String(localized: "limite \(fmtBytes(Int64($0) * 1024))/s") }
                  ?? String(localized: "sans limite"))
                 .padding(.horizontal, 8).padding(.vertical, 2)
                 .background(Theme.surface, in: Capsule()).overlay(Capsule().strokeBorder(Theme.stroke))
@@ -807,14 +816,12 @@ struct AddView: View {
     @State private var dest = ""
     @ObservedObject private var cloud = Cloud.shared
 
-    private var urls: [String] {
-        text.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }
-            .filter { $0.hasPrefix("http://") || $0.hasPrefix("https://") || $0.hasPrefix("magnet:") }
-    }
+    @State private var expanded: [String]? = []      // nil = motif trop large
+    private var urls: [String] { expanded ?? [] }
 
     var body: some View {
         SheetChrome(title: "Ajouter des liens") {
-            Text("Un lien par ligne : http, https, magnet ou flux vidéo .m3u8.").font(.system(size: 12)).foregroundStyle(Theme.muted)
+            Text("Un lien par ligne : http, https, magnet ou flux vidéo .m3u8. Motifs : img[001-200].jpg, [a-z].").font(.system(size: 12)).foregroundStyle(Theme.muted)
             FieldBox {
                 TextEditor(text: $text).font(.system(size: 12, design: .monospaced))
                     .scrollContentBackground(.hidden).frame(minHeight: 110)
@@ -838,8 +845,8 @@ struct AddView: View {
                 }
             }
             HStack {
-                (urls.isEmpty ? Text("Aucun lien valide") : Text("\(urls.count) liens prêts"))
-                    .font(.system(size: 12)).foregroundStyle(urls.isEmpty ? Theme.faint : Theme.success)
+                (expanded == nil ? Text("Plus de \(bulkMax) liens : réduisez le motif") : urls.isEmpty ? Text("Aucun lien valide") : Text("\(urls.count) liens prêts"))
+                    .font(.system(size: 12)).foregroundStyle(expanded == nil ? Theme.danger : urls.isEmpty ? Theme.faint : Theme.success)
                 Spacer()
                 Button("Annuler") { dismiss() }.buttonStyle(SecondaryButtonStyle()).keyboardShortcut(.cancelAction)
                 Button("Plus tard") { start(paused: true) }.buttonStyle(SecondaryButtonStyle()).disabled(urls.isEmpty)
@@ -851,14 +858,13 @@ struct AddView: View {
         }
         .frame(width: 540)
         .onAppear(perform: prefill)
+        .onChange(of: text) { expanded = expandLinks(text) }
     }
 
     private func start(paused: Bool) {
         let list = urls, d = dir, n = connections, h = sha, st = dest
         Task {
-            for u in list {
-                await store.add(AddRequest(url: u, dir: d, connections: n, sha256: list.count == 1 ? h : nil, paused: paused, storage: st))
-            }
+            await store.addMany(list.map { AddRequest(url: $0, dir: d, connections: n, sha256: list.count == 1 ? h : nil, paused: paused, storage: st) })
         }
         dismiss()
     }

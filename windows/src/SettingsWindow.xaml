@@ -148,6 +148,72 @@
                     </StackPanel>
                 </Border>
 
+                <!-- Planificateur -->
+                <Border Style="{StaticResource Card}" Margin="0,18,0,0">
+                    <StackPanel>
+                        <StackPanel Style="{StaticResource CardTitle}">
+                            <TextBlock Style="{StaticResource Icon}" Text="&#xE823;" Foreground="{DynamicResource Info}"/>
+                            <TextBlock Text="{local:T Planificateur}" FontWeight="SemiBold" Margin="8,0,0,0"/>
+                        </StackPanel>
+                        <TextBlock Style="{StaticResource RowSub}" Margin="0,0,0,10" Text="{local:T 'Dans une plage, sa limite remplace la limite de vitesse ci-dessus'}"/>
+                        <StackPanel x:Name="SlotsPanel"/>
+                        <Button Style="{StaticResource Secondary}" Content="{local:T 'Ajouter une plage'}" Click="AddSlot_Click" HorizontalAlignment="Left"/>
+                        <DockPanel x:Name="OffPeakRow" Margin="0,14,0,0">
+                            <CheckBox x:Name="OffPeakOn" DockPanel.Dock="Right" Style="{StaticResource Switch}" Margin="16,0,0,0" VerticalAlignment="Center"
+                                      AutomationProperties.Name="{local:T 'Ne démarrer qu\'en heures creuses'}"/>
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource RowTitle}" Text="{local:T 'Ne démarrer qu\'en heures creuses'}"/>
+                                <TextBlock Style="{StaticResource RowSub}" Text="{local:T 'Les nouveaux téléchargements attendent une plage horaire'}"/>
+                            </StackPanel>
+                        </DockPanel>
+                    </StackPanel>
+                </Border>
+
+                <!-- Fin de téléchargement -->
+                <Border Style="{StaticResource Card}" Margin="0,18,0,0">
+                    <StackPanel>
+                        <StackPanel Style="{StaticResource CardTitle}">
+                            <TextBlock Style="{StaticResource Icon}" Text="&#xE73E;" Foreground="{DynamicResource Success}"/>
+                            <TextBlock Text="{local:T 'Fin de téléchargement'}" FontWeight="SemiBold" Margin="8,0,0,0"/>
+                        </StackPanel>
+                        <DockPanel>
+                            <CheckBox x:Name="HashOn" DockPanel.Dock="Right" Style="{StaticResource Switch}" Margin="16,0,0,0" VerticalAlignment="Center"
+                                      AutomationProperties.Name="{local:T 'SHA-256 à la fin'}"/>
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource RowTitle}" Text="{local:T 'SHA-256 à la fin'}"/>
+                                <TextBlock Style="{StaticResource RowSub}" Text="{local:T 'Calculé après chaque téléchargement local (pas pour les envois directs vers un stockage)'}"/>
+                            </StackPanel>
+                        </DockPanel>
+                        <Border Style="{StaticResource Rule}"/>
+                        <DockPanel>
+                            <CheckBox x:Name="ExtractOn" DockPanel.Dock="Right" Style="{StaticResource Switch}" Margin="16,0,0,0" VerticalAlignment="Center"
+                                      AutomationProperties.Name="{local:T 'Extraire les archives'}"/>
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource RowTitle}" Text="{local:T 'Extraire les archives'}"/>
+                                <TextBlock Style="{StaticResource RowSub}" Text="{local:T 'ZIP, 7z, RAR et TAR dans un dossier du même nom, à côté'}"/>
+                            </StackPanel>
+                        </DockPanel>
+                        <DockPanel x:Name="ExtractDeleteRow" Margin="0,12,0,0">
+                            <CheckBox x:Name="ExtractDeleteOn" DockPanel.Dock="Right" Style="{StaticResource Switch}" Margin="16,0,0,0" VerticalAlignment="Center"
+                                      AutomationProperties.Name="{local:T 'Supprimer l\'archive après extraction réussie'}"/>
+                            <TextBlock Style="{StaticResource RowTitle}" Text="{local:T 'Supprimer l\'archive après extraction réussie'}"/>
+                        </DockPanel>
+                    </StackPanel>
+                </Border>
+
+                <!-- Règles par site -->
+                <Border Style="{StaticResource Card}" Margin="0,18,0,0">
+                    <StackPanel>
+                        <StackPanel Style="{StaticResource CardTitle}">
+                            <TextBlock Style="{StaticResource Icon}" Text="&#xE774;" Foreground="{DynamicResource Accent}"/>
+                            <TextBlock Text="{local:T 'Règles par site'}" FontWeight="SemiBold" Margin="8,0,0,0"/>
+                        </StackPanel>
+                        <TextBlock Style="{StaticResource RowSub}" Margin="0,0,0,10" Text="{local:T 'La première règle qui correspond au site (ou à la page d\'origine) choisit la destination'}"/>
+                        <StackPanel x:Name="RulesPanel"/>
+                        <Button Style="{StaticResource Secondary}" Content="{local:T 'Ajouter une règle'}" Click="AddRule_Click" HorizontalAlignment="Left"/>
+                    </StackPanel>
+                </Border>
+
                 <!-- Rangement -->
                 <Border Style="{StaticResource Card}" Margin="0,18,0,0">
                     <StackPanel>

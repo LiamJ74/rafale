@@ -25,6 +25,14 @@ struct AppSettings: Codable, Equatable {
     var removeChoice = ""               // retirer un téléchargement : "" = demander, "keep" = garder le fichier, "delete"
     var theme = "auto"                  // "auto" (suit le système) ou id d'un thème de docs/themes.json
     var askBeforeDownload = true        // false : les captures démarrent aussitôt, avec un simple avis « lancé »
+    // planificateur : plages horaires avec leur limite ; hors plage, speedLimitKBs
+    var slots: [Slot] = []
+    var offPeakOnly = false
+    // fin d'un téléchargement local : SHA-256, extraction des archives
+    var hashOnDone = true
+    var autoExtract = false
+    var extractDelete = false
+    var siteRules: [SiteRule] = []
 
     init() {}
     /// Champs absents des anciens settings.json → valeur par défaut (le Codable synthétisé échouerait).
@@ -41,9 +49,13 @@ struct AppSettings: Codable, Equatable {
         uploadLimitKBs = v(.uploadLimitKBs, z.uploadLimitKBs); extraTrackers = v(.extraTrackers, z.extraTrackers)
         defaultStorage = v(.defaultStorage, z.defaultStorage); removeChoice = v(.removeChoice, z.removeChoice)
         theme = v(.theme, z.theme); askBeforeDownload = v(.askBeforeDownload, z.askBeforeDownload)
+        slots = v(.slots, z.slots); offPeakOnly = v(.offPeakOnly, z.offPeakOnly); hashOnDone = v(.hashOnDone, z.hashOnDone)
+        autoExtract = v(.autoExtract, z.autoExtract); extractDelete = v(.extractDelete, z.extractDelete)
+        siteRules = v(.siteRules, z.siteRules)
     }
 
-    var limitArg: String { speedLimitKBs.map { "\($0)K" } ?? "0" }
+    /// Limite aria2 effective maintenant (plage du planificateur, sinon limite globale).
+    var limitArg: String { limitAt(minuteNow()).map { "\($0)K" } ?? "0" }
     var uploadArg: String { uploadLimitKBs.map { "\($0)K" } ?? "0" }
 
     /// Options torrent modifiables à chaud (aria2.changeGlobalOption) ; s'appliquent aux nouveaux torrents.
@@ -101,6 +113,7 @@ struct Finished: Codable, Identifiable, Equatable {
     var sha256: String? = nil
     var storageID: UUID? = nil      // téléchargé directement dans ce stockage
     var remoteKey: String? = nil
+    var remoteFileId: String? = nil  // kDrive : id du fichier créé (lien direct)
 }
 
 /// Ce que l'extension (via rafale-host) ou la fenêtre d'ajout demande.
@@ -134,6 +147,10 @@ final class Store: ObservableObject {
     @Published var fatal: String? = nil
     @Published var selectedDone = Set<UUID>()      // terminés sélectionnés (⌘-clic)
     @Published var focusSearch = false             // ⌘F (menu) → champ de recherche
+    @Published var clipLink: String? = nil         // lien vu dans le presse-papiers à l'activation
+    @Published private(set) var held: Set<String> = []   // ids mis en pause en attendant les heures creuses
+    var dismissedClips = Set<String>()
+    private var appliedLimit = ""
 
     private let aria = Aria2()
     private var ready = false
@@ -152,6 +169,7 @@ final class Store: ObservableObject {
     var support: URL { Store.supportDir }
     private var settingsURL: URL { support.appendingPathComponent("settings.json") }
     private var historyURL: URL { support.appendingPathComponent("history.json") }
+    private var heldURL: URL { support.appendingPathComponent("held.json") }
 
     // MARK: cycle de vie
 
@@ -160,6 +178,8 @@ final class Store: ObservableObject {
            let s = try? JSONDecoder().decode(AppSettings.self, from: d) { settings = s }
         if let d = try? Data(contentsOf: historyURL),
            let h = try? JSONDecoder().decode([Finished].self, from: d) { history = h }
+        if let d = try? Data(contentsOf: heldURL), let h = try? JSONDecoder().decode(Set<String>.self, from: d) { held = h }
+        appliedLimit = settings.limitArg
         do {
             try aria.launch(dir: settings.defaultDir,
                             session: support.appendingPathComponent("session.txt"),
@@ -178,6 +198,7 @@ final class Store: ObservableObject {
                 Task { @MainActor in
                     let s = Store.shared
                     await s.poll()
+                    await s.schedule()
                     s.speedSamples = Array((s.speedSamples + [s.totalSpeed]).suffix(60))
                 }
             }
@@ -211,22 +232,45 @@ final class Store: ObservableObject {
         while b64.count % 4 != 0 { b64 += "=" }
         guard let data = Data(base64Encoded: b64),
               let req = try? JSONDecoder().decode(AddRequest.self, from: data) else { return }
-        if req.ask == true { ConfirmPanel.show(req) } else { Task { await add(req) } }
+        if req.ask == true { ConfirmPanel.show(req) } else { Task { await add(withRule(req).req) } }
+    }
+
+    /// Règle par site (domaine du lien ou de la page d'origine) : destination reportée dans la requête, `auto` = sans fenêtre.
+    func withRule(_ req: AddRequest) -> (req: AddRequest, auto: Bool) {
+        let name = req.filename.flatMap { $0.isEmpty ? nil : $0 } ?? URL(string: req.url)?.lastPathComponent ?? ""
+        guard let rule = ruleFor(settings.siteRules, url: req.url, name: name, referrer: req.referrer) else { return (req, false) }
+        var r = req
+        if let id = rule.dest.flatMap(UUID.init(uuidString:)), Cloud.shared.storage(id) != nil {
+            r.storage = rule.dest; r.remoteFolder = rule.folder
+        } else if let d = rule.dir {
+            r.storage = ""; r.dir = d
+        }
+        return (r, rule.auto)
     }
 
     // MARK: actions
 
-    func add(_ r: AddRequest) async {
+    /// Ajout en masse : une seule mise à jour de la liste à la fin.
+    func addMany(_ list: [AddRequest]) async {
+        for r in list { await add(r, refresh: false) }
+        await poll()
+    }
+
+    func add(_ r: AddRequest, refresh: Bool = true) async {
         guard ready else { pending.append(r); return }
+        var r = r
+        // hors des heures creuses (réglage) : ajouté en pause, relancé par schedule() à l'ouverture d'une plage
+        let holdNew = r.paused != true && !settings.mayStart(minuteNow())
+        if holdNew { r.paused = true }
         let url = r.url.trimmingCharacters(in: .whitespacesAndNewlines)
         if url.hasPrefix("file://"), let f = URL(string: url), f.pathExtension.lowercased() == "torrent" {
-            await addTorrentFile(f, dir: directDir(r) ?? r.dir, paused: r.paused == true); return
+            if let gid = await addTorrentFile(f, dir: directDir(r) ?? r.dir, paused: r.paused == true), holdNew { hold(gid) }
+            return
         }
         guard url.hasPrefix("http://") || url.hasPrefix("https://") || url.hasPrefix("magnet:") else { return }
         // idempotence : même URL déjà en cours → on ignore
         if jobs.contains(where: { $0.url == url && ["active", "waiting", "paused"].contains($0.status) }) { return }
 
-        var r = r
         let target = directTarget(r)        // avant de remplacer r.dir par le dossier tampon
         if let dir = directDir(r) { r.dir = dir }
         if r.kind == "hls" || url.lowercased().contains(".m3u8") { startHLS(r, url: url); return }
@@ -239,7 +283,11 @@ final class Store: ObservableObject {
         let n = r.connections ?? settings.connections
         // gros fichier vers un stockage : morceaux de 1 Gio téléchargés, envoyés puis effacés un par un
         if !url.hasPrefix("magnet:"), let s = target,
-           await Chunker.shared.add(r, url: url, storage: s, headers: h, connections: n) { await poll(); return }
+           let id = await Chunker.shared.add(r, url: url, storage: s, headers: h, connections: n) {
+            if holdNew { hold(id) }
+            if refresh { await poll() }
+            return
+        }
         var opts: [String: Any] = [
             "dir": r.dir ?? settings.defaultDir,
             "split": "\(n)",
@@ -254,10 +302,35 @@ final class Store: ObservableObject {
         do {
             if let gid = try await aria.call("aria2.addUri", [[url], opts]) as? String {
                 headersByGid[gid] = headers
+                if holdNew { hold(gid) }
             }
         } catch { notify(String(localized: "Ajout impossible"), error.localizedDescription) }
-        await poll()
+        if refresh { await poll() }
     }
+
+    // MARK: planificateur
+
+    private func hold(_ id: String) { held.insert(id); try? JSONEncoder().encode(held).write(to: heldURL) }
+
+    /// Chaque seconde : limite de la plage en cours ; hors des heures creuses, la file attend (les actifs continuent).
+    func schedule() async {
+        let lim = settings.limitArg
+        if lim != appliedLimit {
+            appliedLimit = lim
+            _ = try? await aria.call("aria2.changeGlobalOption", [["max-overall-download-limit": lim]])
+        }
+        if !settings.mayStart(minuteNow()) {
+            for j in jobs where j.status == "waiting" && !j.isHLS {
+                _ = try? await aria.call("aria2.pause", [j.id]); hold(j.id)
+            }
+        } else if !held.isEmpty {
+            let ids = held
+            held = []; try? FileManager.default.removeItem(at: heldURL)
+            for j in jobs where ids.contains(j.id) && j.status == "paused" { await resume(j) }
+        }
+    }
+    /// Ligne en pause par le planificateur (pas par l'utilisateur).
+    func isHeld(_ j: Job) -> Bool { j.status == "paused" && held.contains(j.id) }
 
     /// Dossier tampon si la requête (ou la destination par défaut) vise un stockage direct.
     private func directDir(_ r: AddRequest) -> String? {
@@ -265,12 +338,13 @@ final class Store: ObservableObject {
     }
     private func directTarget(_ r: AddRequest) -> CloudStorage? {
         let id = r.storage ?? (r.dir == nil ? settings.defaultStorage : "")
-        guard let uuid = UUID(uuidString: id), let s = Cloud.shared.storage(uuid), s.direct else { return nil }
+        // stockage choisi explicitement (fenêtre, règle) : tout stockage convient, comme sur Android
+        guard let uuid = UUID(uuidString: id), let s = Cloud.shared.storage(uuid), s.direct || r.storage != nil else { return nil }
         return s
     }
 
     /// Fin d'un téléchargement : historique, notification, puis envoi (direct ou automatique).
-    private func record(path rawPath: String, url: String, size: Int64, title: String) {
+    private func record(path rawPath: String, url: String, size: Int64, title: String, isTorrent: Bool = false) {
         let direct = Cloud.shared.directStorage(for: rawPath)
         let path = direct == nil ? organize(rawPath) : rawPath
         let name = (path as NSString).lastPathComponent
@@ -279,17 +353,61 @@ final class Store: ObservableObject {
         history.insert(f, at: 0)
         saveHistory()
         notify(title, direct.map { "\(name) → \($0.displayName)" } ?? name)
-        if let s = direct { Cloud.shared.upload(f, to: s, deleteLocal: true) } else { Cloud.shared.downloadFinished(f) }
+        if let s = direct { Cloud.shared.upload(f, to: s, deleteLocal: true) } else { post(f, isTorrent: isTorrent) }
     }
 
-    func addTorrentFile(_ file: URL, dir: String? = nil, paused: Bool = false) async {
-        guard ready, let data = try? Data(contentsOf: file) else { return }
+    /// Après un téléchargement local : SHA-256, extraction, puis envoi automatique vers les stockages. Hors du fil principal.
+    private func post(_ f: Finished, isTorrent: Bool) {
+        let s = settings
+        Task.detached {
+            var f = f
+            var isDir: ObjCBool = false
+            let isFile = FileManager.default.fileExists(atPath: f.path, isDirectory: &isDir) && !isDir.boolValue
+            if s.hashOnDone && !isTorrent && isFile, let h = try? digest(f.path) {
+                f.sha256 = h
+                await Store.shared.patch(f.id) { $0.sha256 = h }
+            }
+            if s.autoExtract && isFile && Extract.isArchive(f.name) {
+                if Extract.multipart(f.path) {
+                    await Store.shared.notify(String(localized: "Extraction impossible : \(f.name)"),
+                                              String(localized: "Archive en plusieurs parties : non extraite"))
+                } else {
+                    do {
+                        let out = try await Extract.run(f.path)
+                        // la ligne pointe vers le dossier extrait
+                        if s.extractDelete, (try? FileManager.default.removeItem(atPath: f.path)) != nil {
+                            f.path = out; f.name = (out as NSString).lastPathComponent
+                            let (p, n) = (f.path, f.name)
+                            await Store.shared.patch(f.id) { $0.path = p; $0.name = n }
+                        }
+                        await Store.shared.notify(String(localized: "Archive extraite : \((out as NSString).lastPathComponent)"),
+                                                  out.replacingOccurrences(of: NSHomeDirectory(), with: "~"))
+                    } catch {
+                        await Store.shared.notify(String(localized: "Extraction impossible : \(f.name)"), error.localizedDescription)
+                    }
+                }
+            }
+            let done = f
+            await MainActor.run { Cloud.shared.downloadFinished(done) }
+        }
+    }
+
+    func patch(_ id: UUID, _ change: (inout Finished) -> Void) {
+        guard let i = history.firstIndex(where: { $0.id == id }) else { return }
+        change(&history[i]); saveHistory()
+    }
+
+    @discardableResult
+    func addTorrentFile(_ file: URL, dir: String? = nil, paused: Bool = false) async -> String? {
+        guard ready, let data = try? Data(contentsOf: file) else { return nil }
         var opts: [String: Any] = ["dir": dir ?? settings.defaultDir]
         if paused { opts["pause"] = "true" }
+        var gid: String?
         do {
-            try await aria.call("aria2.addTorrent", [data.base64EncodedString(), [], opts])
+            gid = try await aria.call("aria2.addTorrent", [data.base64EncodedString(), [], opts]) as? String
         } catch { notify(String(localized: "Torrent illisible"), error.localizedDescription) }
         await poll()
+        return gid
     }
 
     static func magnetName(_ m: String) -> String? {
@@ -365,18 +483,6 @@ final class Store: ObservableObject {
         // fichier terminé : corbeille plutôt que suppression définitive
         if trash { try? FileManager.default.trashItem(at: URL(fileURLWithPath: f.path), resultingItemURL: nil) }
         history.removeAll { $0.id == f.id }; saveHistory()
-    }
-
-    func computeSHA(_ f: Finished) {
-        Task.detached {
-            guard let h = try? sha256(path: f.path) else { return }
-            await MainActor.run {
-                if let i = Store.shared.history.firstIndex(where: { $0.id == f.id }) {
-                    Store.shared.history[i].sha256 = h
-                    Store.shared.saveHistory()
-                }
-            }
-        }
     }
 
     // MARK: suivi
@@ -472,7 +578,7 @@ final class Store: ObservableObject {
         guard finishedGids.insert(j.id).inserted else { return }
         _ = try? await aria.call("aria2.removeDownloadResult", [j.id])
         headersByGid[j.id] = nil
-        record(path: j.path, url: j.url, size: j.total, title: String(localized: "Téléchargement terminé"))
+        record(path: j.path, url: j.url, size: j.total, title: String(localized: "Téléchargement terminé"), isTorrent: j.isTorrent)
     }
 
     // MARK: HLS via ffmpeg
@@ -567,6 +673,7 @@ final class Store: ObservableObject {
         Themes.shared.choice = settings.theme
         try? JSONEncoder().encode(settings).write(to: settingsURL)
         guard ready else { return }
+        appliedLimit = settings.limitArg
         Task {
             _ = try? await aria.call("aria2.changeGlobalOption", [[
                 "max-concurrent-downloads": "\(settings.maxConcurrent)",
@@ -584,12 +691,4 @@ final class Store: ObservableObject {
     }
 
     var totalSpeed: Int64 { jobs.reduce(0) { $0 + $1.speed } }
-}
-
-func sha256(path: String) throws -> String {
-    let h = try FileHandle(forReadingFrom: URL(fileURLWithPath: path))
-    defer { try? h.close() }
-    var hasher = SHA256()
-    while let chunk = try h.read(upToCount: 4 << 20), !chunk.isEmpty { hasher.update(data: chunk) }
-    return hasher.finalize().map { String(format: "%02x", $0) }.joined()
 }

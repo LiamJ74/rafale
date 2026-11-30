@@ -31,6 +31,18 @@ public partial class SettingsWindow : Window
         AskOn.Checked += ask; AskOn.Unchecked += ask;   // pas Click : suit aussi le clavier et l'accessibilité
         LimitOn.IsChecked = s.SpeedLimitKBs != null;
         OrganizeOn.IsChecked = s.Organize;
+        // planificateur, fin de téléchargement (pas Click : suit aussi le clavier)
+        void Toggle(CheckBox c, bool on, Action<AppSettings, bool> set)
+        {
+            c.IsChecked = on;
+            RoutedEventHandler h = (_, _) => { store.UpdateSettings(x => set(x, c.IsChecked == true)); SyncExtras(); };
+            c.Checked += h; c.Unchecked += h;
+        }
+        Toggle(OffPeakOn, s.OffPeakOnly, (x, v) => x.OffPeakOnly = v);
+        Toggle(HashOn, s.HashOnDone, (x, v) => x.HashOnDone = v);
+        Toggle(ExtractOn, s.AutoExtract, (x, v) => x.AutoExtract = v);
+        Toggle(ExtractDeleteOn, s.ExtractDelete, (x, v) => x.ExtractDelete = v);
+        SyncExtras();
         foreach (var c in Categories.All.Where(c => c != Category.Other))
         {
             var chip = new Border { Background = Theme.Brush("recess"), CornerRadius = new CornerRadius(8), Padding = new Thickness(6), Margin = new Thickness(0, 0, 8, 8), Width = 150 };
@@ -165,6 +177,27 @@ public partial class SettingsWindow : Window
             row.Children.Add(t);
             StoragesPanel.Children.Add(row);
         }
+    }
+
+    void SyncExtras()
+    {
+        var s = store.Settings;
+        OffPeakRow.Visibility = s.Slots.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        ExtractDeleteRow.Visibility = s.AutoExtract ? Visibility.Visible : Visibility.Collapsed;
+        RulesUi.FillSlots(SlotsPanel, this, SyncExtras);
+        RulesUi.FillRules(RulesPanel, this, SyncExtras);
+    }
+
+    void AddSlot_Click(object s, RoutedEventArgs e)
+    {
+        if (RulesUi.SlotDialog(this, null) is { } sl) store.UpdateSettings(x => x.Slots = [.. x.Slots, sl]);
+        SyncExtras();
+    }
+
+    void AddRule_Click(object s, RoutedEventArgs e)
+    {
+        if (RulesUi.RuleDialog(this, null).rule is { } r) store.UpdateSettings(x => x.SiteRules = [.. x.SiteRules, r]);
+        SyncExtras();
     }
 
     static readonly string[] removeModes = ["ask", "keep", "delete"];

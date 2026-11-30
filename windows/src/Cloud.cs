@@ -117,6 +117,7 @@ public sealed class CloudUpload
     public string State { get; set; } = "uploading";   // uploading | done | failed
     public string? Error { get; set; }
     public bool DeleteLocalAfter { get; set; }
+    public string? FileId { get; set; }                // kDrive : id du fichier créé (lien direct)
     [JsonIgnore] public double Progress => Size > 0 ? (double)Sent / Size : 0;
 }
 
@@ -135,6 +136,7 @@ public sealed class Resume
     public bool Started { get; set; }           // FTP/SFTP/WebDAV : un essai a déjà écrit côté serveur
     public long Offset { get; set; }            // octets confirmés côté serveur
     public string? Method { get; set; }         // WebDAV : méthode figée au départ
+    public string? FileId { get; set; }         // kDrive : id du fichier créé (lien direct)
 }
 
 // MARK: - secrets (DPAPI, portée utilisateur)
@@ -852,8 +854,15 @@ sealed class KDriveBackend(CloudStorage s, string token, string api = "https://a
         // petit fichier : envoi en une requête (recommandé par Infomaniak sous 100 Mo)
         var q = $"directory_id={Root}" + (DirOf(key) is { Length: > 0 } d ? $"&directory_path={Enc(d)}" : "")
               + $"&file_name={Enc(NameOf(key))}&total_size={size}&conflict=version";
-        await Call(HttpMethod.Post, $"{api}/3/drive/{Drive}/upload?{q}", file: file, len: size, progress: progress, ct: ct);
+        FileId = IdOfData(await Call(HttpMethod.Post, $"{api}/3/drive/{Drive}/upload?{q}", file: file, len: size, progress: progress, ct: ct));
     }
+
+    /// Id du fichier créé par le dernier envoi (lien direct), null si inconnu.
+    public string? FileId { get; private set; }
+
+    /// Réponse de /upload (data = fichier) ou de /finish (data.file) → id du fichier.
+    static string? IdOfData(JsonNode? d) =>
+        ((d as JsonObject)?["file"] as JsonObject ?? d as JsonObject)?["id"] is JsonValue v && v.TryGetValue<long>(out var id) && id > 0 ? $"{id}" : null;
 
     /// Un appel = un morceau de Chunked.Size (ou le fichier entier), découpé en morceaux kDrive numérotés globalement.
     public async Task PutChunk(string file, string key, int part, long offset, long total, Resume r, Action<long> progress, CancellationToken ct)
@@ -887,7 +896,7 @@ sealed class KDriveBackend(CloudStorage s, string token, string api = "https://a
         } while (sent < len);
         if (offset + len >= total)
         {
-            await Call(HttpMethod.Post, $"{api}/3/drive/{Drive}/upload/session/{tok}/finish", new JsonObject(), ct: ct);
+            r.FileId = FileId = IdOfData(await Call(HttpMethod.Post, $"{api}/3/drive/{Drive}/upload/session/{tok}/finish", new JsonObject(), ct: ct));
             r.UploadId = null;
         }
     }
@@ -920,8 +929,9 @@ sealed class KDriveBackend(CloudStorage s, string token, string api = "https://a
         await Call(HttpMethod.Delete, $"{api}/2/drive/{Drive}/files/{id}", ct: ct);   // vers la corbeille kDrive
     }
 
-    /// Pas d'appel réseau ici (appelé depuis l'UI) : lien vers le drive. ponytail: lien du fichier = garder son id à la fin de l'envoi.
+    /// Pas d'appel réseau ici (appelé depuis l'UI) : lien vers le drive ; vers le fichier avec son id gardé à la fin de l'envoi.
     public string Link(string key) => $"https://ksuite.infomaniak.com/kdrive/app/drive/{Drive}";
+    public string Link(string key, string? fileId) => fileId != null ? $"{Link(key)}/redirect/{fileId}" : Link(key);
 
     // ponytail: 1000 premiers éléments du dossier, paginer (cursor) si besoin
     public async Task<List<string>> Dirs(string folder, CancellationToken ct)
@@ -1042,9 +1052,9 @@ sealed class Cloud
     }
 
     /// Téléchargement direct terminé : l'envoi apparaît comme réussi (lien, suppression distante).
-    public void DirectDone(string name, CloudStorage s, string key, long size)
+    public void DirectDone(string name, CloudStorage s, string key, long size, string? fileId = null)
     {
-        Uploads.Insert(0, new CloudUpload { Name = name, StorageId = s.Id, Key = key, Size = size, Sent = size, State = "done" });
+        Uploads.Insert(0, new CloudUpload { Name = name, StorageId = s.Id, Key = key, Size = size, Sent = size, State = "done", FileId = fileId });
         SaveUploads();
         Program.Notify(L10n.T("Envoi terminé"), $"{name} → {s.DisplayName}");
     }
@@ -1084,7 +1094,7 @@ sealed class Cloud
 
     public string? Link(CloudUpload u)
     {
-        try { return Storage(u.StorageId) is { } s ? Backends.For(s).Link(u.Key) : null; } catch { return null; }
+        try { return Storage(u.StorageId) is { } s ? (Backends.For(s) is var b && b is KDriveBackend k ? k.Link(u.Key, u.FileId) : b.Link(u.Key)) : null; } catch { return null; }
     }
 
     async void Run(CloudUpload u)
@@ -1112,7 +1122,7 @@ sealed class Cloud
                     ui?.Post(_ => Changed?.Invoke(), null);
                 }
             }, cts.Token));
-            u.State = "done"; u.Sent = u.Size;
+            u.State = "done"; u.Sent = u.Size; u.FileId = (b as KDriveBackend)?.FileId;
             SaveUploads();
             Program.Notify(L10n.T("Envoi terminé"), $"{u.Name} → {s.DisplayName}");
             DeleteLocalIfDone(u.LocalPath);

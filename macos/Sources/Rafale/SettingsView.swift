@@ -85,6 +85,8 @@ struct SettingsView: View {
                     }
                 }
 
+                SchedulerCard()
+
                 SettingsCard(title: "Torrents", icon: "point.3.connected.trianglepath.dotted", tint: Theme.success) {
                     SettingRow("Partager après le téléchargement", "Renvoie des données aux autres pairs jusqu'à la limite choisie.") {
                         Toggle("", isOn: $store.settings.seedEnabled).toggleStyle(.switch).tint(Theme.accent).labelsHidden()
@@ -143,7 +145,11 @@ struct SettingsView: View {
                     }
                 }
 
+                AfterDownloadCard()
+
                 CloudSettingsCard()
+
+                SiteRulesCard()
 
                 SettingsCard(title: "Extension navigateur", icon: "puzzlepiece.extension.fill", tint: Theme.success) {
                     SettingRow("Connecteur", "Permet à Brave / Chrome / Edge / Arc d'envoyer leurs téléchargements à Rafale.") {

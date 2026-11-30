@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -83,6 +84,14 @@ static class Destinations
     }
 
     public static CloudStorage? Selected(System.Windows.Controls.ComboBox box) => (box.SelectedItem as StorageItem)?.Storage;
+
+    /// Sélectionne le stockage [id] s'il existe encore.
+    public static bool Select(System.Windows.Controls.ComboBox box, string? id)
+    {
+        var it = box.Items.OfType<StorageItem>().FirstOrDefault(x => x.Storage.Id.ToString() == id);
+        if (it != null) box.SelectedItem = it;
+        return it != null;
+    }
 
     sealed record StorageItem(CloudStorage Storage)
     {

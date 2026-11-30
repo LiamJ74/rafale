@@ -50,7 +50,7 @@ public sealed class JobVM(Job j) : EntryVM
     public Visibility PercentVis => V(Active && !Job.IsHLS);
     public string SpeedText => Fmt.Speed(Job.Speed);
     public Visibility SpeedVis => V(Active);
-    public string BadgeText => L10n.T(Job.Status switch { "paused" => "En pause", "waiting" => "En attente", _ => "Échec" });
+    public string BadgeText => L10n.T(Job.Held ? "En attente" : Job.Status switch { "paused" => "En pause", "waiting" => "En attente", _ => "Échec" });
     public Brush BadgeBrush => Job.Status switch { "paused" => amber, "waiting" => faint, _ => red };
     public Brush BadgeBg => Theme.Brush(Job.Status switch { "paused" => "warning", "waiting" => "faint", _ => "danger" }, 0.14);
     public Visibility BadgeVis => V(Job.Status is "paused" or "waiting" or "error");
@@ -68,6 +68,7 @@ public sealed class JobVM(Job j) : EntryVM
             switch (j.Status)
             {
                 case "error": return j.Error ?? L10n.T("Erreur inconnue");
+                case "paused" when j.Held: return L10n.T("En attente des heures creuses");
                 case "paused": return size;
                 case "waiting": return L10n.T("Démarre dès qu'une place se libère");
             }
@@ -195,6 +196,7 @@ public partial class MainWindow : Window
         cloud.Changed += Refresh;
         Closed += (_, _) => { store.Changed -= Refresh; cloud.Changed -= Refresh; };
         Spark.SizeChanged += (_, _) => DrawSpark();
+        Activated += (_, _) => CheckClipboard();
         Refresh();
     }
 
@@ -289,10 +291,12 @@ public partial class MainWindow : Window
         var sp = speed.IndexOf(' ');
         SpeedValue.Text = sp > 0 ? speed[..sp] : speed;
         SpeedUnit.Text = sp > 0 ? speed[(sp + 1)..] : "";
-        CardLimit.Text = s.SpeedLimitKBs is int k ? L10n.T("Limité à %@/s", Fmt.Bytes(k * 1024L)) : L10n.T("Sans limite");
+        var limit = s.LimitNow;   // celle de la plage horaire en cours
+        CardLimit.Text = limit > 0 ? L10n.T("Limité à %@/s", Fmt.Bytes(limit * 1024L)) : L10n.T("Sans limite");
         CardConnections.Text = L10n.P("%lld connexions", s.Connections);
-        StatusText.Text = L10n.T("%lld en cours  ·  %lld en attente  ·  %@", store.ActiveCount, store.WaitingCount, speed);
-        StatusLimit.Text = s.SpeedLimitKBs is int k2 ? L10n.T("limite %@/s", Fmt.Bytes(k2 * 1024L)) : L10n.T("sans limite");
+        StatusText.Text = L10n.T("%lld en cours  ·  %lld en attente  ·  %@", store.ActiveCount, store.WaitingCount, speed)
+            + (store.Holding && store.Jobs.Any(j => j.Held) ? "  ·  " + L10n.T("En attente des heures creuses") : "");
+        StatusLimit.Text = limit > 0 ? L10n.T("limite %@/s", Fmt.Bytes(limit * 1024L)) : L10n.T("sans limite");
         DrawSpark();
     }
 
@@ -388,7 +392,23 @@ public partial class MainWindow : Window
         Copy(Ctx<EntryVM>(s) switch { JobVM j => j.Job.Url, DoneVM d => d.Item.Url, _ => "" });
     void Reveal_Click(object s, RoutedEventArgs e) =>
         Reveal(Ctx<EntryVM>(s) switch { JobVM j => j.Job.Path == "" ? j.Job.Dir : j.Job.Path, DoneVM d => d.Item.Path, _ => "" });
-    void Sha_Click(object s, RoutedEventArgs e) => store.ComputeSHA(Ctx<DoneVM>(s).Item);
+    void Sha_Click(object s, RoutedEventArgs e) => SumDialog.Show(this, Ctx<DoneVM>(s).Item);
+
+    /// Lien copié ailleurs : proposé à l'activation de la fenêtre (une fois par lien).
+    static string lastClip = "";
+    void CheckClipboard()
+    {
+        string clip;
+        try { clip = Clipboard.GetText().Trim(); } catch { return; }
+        if (clip == lastClip || clip.Contains('\n') || !Store.IsSupported(clip)) return;
+        lastClip = clip;
+        if (store.Jobs.Any(j => j.Url == clip) || store.History.Any(f => f.Url == clip)) return;
+        ClipText.Text = clip;
+        ClipBanner.Visibility = Visibility.Visible;
+    }
+
+    void ClipAdd_Click(object s, RoutedEventArgs e) { ClipBanner.Visibility = Visibility.Collapsed; ShowAdd(); }   // AddWindow reprend le presse-papiers
+    void ClipClose_Click(object s, RoutedEventArgs e) => ClipBanner.Visibility = Visibility.Collapsed;
     void CopySha_Click(object s, RoutedEventArgs e) => Copy(Ctx<DoneVM>(s).Item.Sha256 ?? "");
     void Forget_Click(object s, RoutedEventArgs e) => store.Forget(Ctx<DoneVM>(s).Item);
     void Open_Click(object s, RoutedEventArgs e) => Open(Ctx<DoneVM>(s).Item.Path);

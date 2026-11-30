@@ -3,8 +3,6 @@ using System;
 using System.IO;
 using System.Text.RegularExpressions;
 namespace Rafale;
-public enum Category { Video, Music, Document, Archive, App, Image, Other }
-public static class Categories { public static Category Of(string n) => Category.Other; }
 static class Store
 {
     public static readonly string Support = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "rafale-cloudcheck")).FullName;

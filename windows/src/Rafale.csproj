@@ -12,7 +12,7 @@
     <ApplicationIcon>Rafale.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <StartupObject>Rafale.Program</StartupObject>
-    <Version>1.0.0</Version>
+    <Version>1.1.0</Version>
     <Product>Rafale</Product>
     <Company>LiamJ74</Company>
     <SatelliteResourceLanguages>fr;en;es;pt</SatelliteResourceLanguages>

@@ -53,6 +53,11 @@ sealed class Store
     /// Téléchargements directs par morceaux (hors aria2) : état de reprise, survit au redémarrage.
     static string ChunksPath => Path.Combine(Support, "chunked.json");
     List<ChunkJob> chunks = [];
+    /// Téléchargements mis en pause par le planificateur (« heures creuses ») : repris seuls à l'entrée dans une plage.
+    static string HeldPath => Path.Combine(Support, "held.json");
+    HashSet<string> held = [];
+    int minute = -1;
+    string lastLimit = "";
     readonly Dictionary<Guid, (CancellationTokenSource cts, Task task)> chunkRuns = [];
     readonly Dictionary<Guid, long> chunkSeen = [];
     static readonly JsonSerializerOptions json = new() { PropertyNameCaseInsensitive = true, WriteIndented = true };
@@ -65,6 +70,7 @@ sealed class Store
         try { History = JsonSerializer.Deserialize<List<Finished>>(File.ReadAllText(HistoryPath), json) ?? []; } catch { }
         try { direct = JsonSerializer.Deserialize<Dictionary<string, Guid>>(File.ReadAllText(DirectPath), json) ?? []; } catch { }
         try { chunks = JsonSerializer.Deserialize<List<ChunkJob>>(File.ReadAllText(ChunksPath), json) ?? []; } catch { }
+        try { held = JsonSerializer.Deserialize<HashSet<string>>(File.ReadAllText(HeldPath), json) ?? []; } catch { }
         foreach (var c in chunks) c.Done = c.Resume.Offset;
         try
         {
@@ -80,12 +86,60 @@ sealed class Store
         timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         timer.Tick += async (_, _) =>
         {
+            // planificateur : changement de plage à la minute près
+            if (Rules.MinuteNow() != minute) { minute = Rules.MinuteNow(); await ApplySchedule(); }
             await Poll();
             SpeedSamples = SpeedSamples.Skip(1).Append(TotalSpeed).ToArray();
             Changed?.Invoke();
         };
         timer.Start();
+        lastLimit = Settings.LimitArg;   // celle passée au lancement d'aria2
         await Poll();
+    }
+
+    /// Limite de la plage en cours → aria2 ; heures creuses : les téléchargements en attente sont retenus, puis repris à l'entrée dans une plage.
+    async Task ApplySchedule()
+    {
+        if (!ready) return;
+        var s = Settings;
+        if (s.LimitArg != lastLimit)
+        {
+            try { await aria.Call("aria2.changeGlobalOption", new Dictionary<string, string> { ["max-overall-download-limit"] = s.LimitArg }); lastLimit = s.LimitArg; } catch { }
+        }
+        if (!s.MayStartNow)
+        {
+            foreach (var j in Jobs.Where(j => j.Status == "waiting" && !j.IsHLS && !j.Id.StartsWith("ch-")))
+            {
+                try { await aria.Call("aria2.pause", j.Id); held.Add(j.Id); } catch { }
+            }
+        }
+        else if (held.Count > 0)
+        {
+            foreach (var id in held.ToList())
+            {
+                if (chunks.FirstOrDefault(c => "ch-" + c.Id == id) is { } c) { if (c.Status == "paused") RunChunk(c); }
+                else try { await aria.Call("aria2.unpause", id); } catch { }
+            }
+            held.Clear();
+        }
+        SaveHeld();
+    }
+
+    void SaveHeld() { try { File.WriteAllText(HeldPath, JsonSerializer.Serialize(held)); } catch { } }
+
+    /// Heures creuses seulement et hors plage : la file attend.
+    public bool Holding => !Settings.MayStartNow;
+
+    /// Règle par site : destination (stockage + dossier, sinon dossier local) si la demande n'en impose pas. Renvoie la règle trouvée.
+    public SiteRule? ApplyRule(AddRequest r)
+    {
+        var name = !string.IsNullOrEmpty(r.Filename) ? r.Filename
+            : Uri.TryCreate(r.Url, UriKind.Absolute, out var u) ? Uri.UnescapeDataString(Path.GetFileName(u.AbsolutePath)) : r.Url;
+        var rule = Rules.RuleFor(Settings.SiteRules, r.Url, name, r.Referrer);
+        if (rule == null || r.Storage != null || r.Dir != null) return rule;
+        if (Guid.TryParse(rule.Dest, out var id) && Cloud.Shared.Storage(id) != null) { r.Storage = rule.Dest; r.RemoteFolder = rule.Folder; }
+        else r.Dir = rule.Dir;
+        return rule;
     }
 
     public void Stop()
@@ -112,7 +166,9 @@ sealed class Store
         }
         var req = DecodeRafaleUrl(arg);
         if (req == null) return;
-        if (req.Ask == true) ConfirmWindow.Show(req); else _ = Add(req);
+        // .torrent fabriqué par une page (host natif) : fichier local, avec la page d'origine pour les règles par site
+        if (IsTorrentFile(req.Url)) { req.Kind = "torrent"; req.Ask = true; req.Filename = Path.GetFileNameWithoutExtension(req.Url); }
+        if (req.Ask == true) ConfirmWindow.Show(req); else { ApplyRule(req); _ = Add(req); }
     }
 
     /// rafale://add?d=<base64url(JSON)>
@@ -139,7 +195,7 @@ sealed class Store
     static bool IsTorrentFile(string p) => p.EndsWith(".torrent", StringComparison.OrdinalIgnoreCase) && File.Exists(p);
 
     /// Renvoie l'id du job créé (null si ignoré, en attente d'aria2 ou en échec).
-    public async Task<string?> Add(AddRequest r)
+    public async Task<string?> Add(AddRequest r, bool poll = true)
     {
         if (!ready) { pending.Add(r); return null; }
         var url = r.Url.Trim();
@@ -179,7 +235,8 @@ sealed class Store
         };
         if (headers.Count > 0) opts["header"] = headers;
         if (!string.IsNullOrEmpty(r.Filename) && !url.StartsWith("magnet:") && !torrentFile) opts["out"] = SafeName(r.Filename);
-        if (r.Paused == true) opts["pause"] = "true";
+        var hold = r.Paused != true && Holding;   // heures creuses : ajouté en pause, repris à l'entrée dans une plage
+        if (r.Paused == true || hold) opts["pause"] = "true";
         if (r.Sha256?.Trim() is { Length: > 0 } h) opts["checksum"] = $"sha-256={h.ToLowerInvariant()}";
         string? id = null;
         try
@@ -192,17 +249,19 @@ sealed class Store
                 id = gid;
                 headersByGid[gid] = headers;
                 if (target != null) { direct[gid] = target.Id; SaveDirect(); }
+                if (hold) { held.Add(gid); SaveHeld(); }
             }
         }
         catch (Exception e) { Notify(L10n.T(torrentFile ? "Torrent illisible" : "Ajout impossible"), e.Message); }
-        await Poll();
+        if (poll) await Poll();
         return id;
     }
 
     string StartChunked(AddRequest r, string url, List<string> headers, CloudStorage s, long total, string name, int n)
     {
         var j = new ChunkJob { Url = url, Name = name, Headers = headers, StorageId = s.Id, Key = CloudStorage.Key(r.RemoteFolder ?? s.Folder, name),
-                               Total = total, Connections = n, Status = r.Paused == true ? "paused" : "active" };
+                               Total = total, Connections = n, Status = r.Paused == true || Holding ? "paused" : "active" };
+        if (r.Paused != true && Holding) { held.Add("ch-" + j.Id); SaveHeld(); }
         chunks.Add(j);
         SaveChunks();
         if (j.Status == "active") RunChunk(j);
@@ -236,7 +295,7 @@ sealed class Store
             SaveChunks();
             History.Insert(0, new Finished { Name = j.Name, Url = j.Url, Path = ChunkFile(j), Size = j.Total, Remote = s.DisplayName });
             SaveHistory();
-            Cloud.Shared.DirectDone(j.Name, s, j.Key, j.Total);
+            Cloud.Shared.DirectDone(j.Name, s, j.Key, j.Total, j.Resume.FileId);
         }
         catch (Exception e) when (!cts.IsCancellationRequested)
         {
@@ -300,6 +359,7 @@ sealed class Store
 
     public async Task Pause(Job j)
     {
+        if (held.Remove(j.Id)) SaveHeld();   // choix de l'utilisateur : le planificateur ne le reprendra pas
         if (ChunkOf(j) is { } c) { StopChunk(c, "paused"); await Poll(); return; }
         if (j.IsHLS) return;
         try { await aria.Call("aria2.pause", j.Id); } catch { }
@@ -308,6 +368,7 @@ sealed class Store
 
     public async Task Resume(Job j)
     {
+        if (held.Remove(j.Id)) SaveHeld();
         if (ChunkOf(j) is { } c) { RunChunk(c); await Poll(); return; }
         try { await aria.Call("aria2.unpause", j.Id); } catch { }
         await Poll();
@@ -387,17 +448,6 @@ sealed class Store
     public void ClearHistory() { History = []; SaveHistory(); }
     public void Forget(Finished f) { History.RemoveAll(x => x.Id == f.Id); SaveHistory(); }
 
-    public async void ComputeSHA(Finished f)
-    {
-        var h = await Task.Run(() =>
-        {
-            try { using var s = File.OpenRead(f.Path); return Convert.ToHexStringLower(SHA256.HashData(s)); }
-            catch { return null; }
-        });
-        if (h == null) return;
-        f.Sha256 = h;
-        SaveHistory();
-    }
 
     // MARK: suivi
 
@@ -436,10 +486,10 @@ sealed class Store
                 }
                 if (j.Status == "error" && notifiedErrors.Add(j.Id))
                     Notify(L10n.T("Échec : %@", j.Name), j.Error ?? L10n.T("erreur"));
-                list.Add(j);
+                list.Add(held.Contains(j.Id) && j.Status == "paused" ? j with { Held = true } : j);
             }
             list.AddRange(hls.Keys.ToList().Select(RefreshHLS));
-            list.AddRange(chunks.Select(ChunkView));
+            list.AddRange(chunks.Select(ChunkView).Select(j => held.Contains(j.Id) && j.Status == "paused" ? j with { Held = true } : j));
             Jobs = list;
         }
         catch { }
@@ -525,6 +575,34 @@ sealed class Store
         History.Insert(0, f);
         SaveHistory();
         Notify(L10n.T("Téléchargement terminé"), Path.GetFileName(path));
+        PostProcess(f, j.IsTorrent);
+    }
+
+    /// Après un téléchargement local : SHA-256, extraction, puis envoi automatique vers les stockages. Hors du thread UI.
+    async void PostProcess(Finished f, bool torrent)
+    {
+        var s = Settings;
+        if (s.HashOnDone && !torrent && File.Exists(f.Path))
+        {
+            var h = await Task.Run(() => { try { return Rules.Digest(f.Path); } catch { return null; } });
+            if (h != null) { f.Sha256 = h; SaveHistory(); }
+        }
+        if (s.AutoExtract && File.Exists(f.Path) && Extract.IsArchive(f.Name))
+        {
+            if (Extract.Multipart(f.Path)) Notify(L10n.T("Extraction impossible : %@", f.Name), L10n.T("Archive en plusieurs parties : non extraite"));
+            else
+            {
+                var (out_, err) = await Task.Run<(string?, string?)>(() => { try { return (Extract.Run(f.Path), null); } catch (Exception e) { return (null, e.Message); } });
+                if (out_ != null)
+                {
+                    // la ligne de l'historique pointe ensuite vers le dossier extrait
+                    if (s.ExtractDelete) try { File.Delete(f.Path); f.Path = out_; f.Name = Path.GetFileName(out_); } catch { }
+                    SaveHistory();
+                    Notify(L10n.T("Archive extraite : %@", Path.GetFileName(out_)), out_);
+                }
+                else Notify(L10n.T("Extraction impossible : %@", f.Name), err ?? "");
+            }
+        }
         Cloud.Shared.DownloadFinished(f);
     }
 
@@ -596,7 +674,7 @@ sealed class Store
             History.Insert(0, f);
             SaveHistory();
             Notify(L10n.T("Vidéo terminée"), Path.GetFileName(path));
-            Cloud.Shared.DownloadFinished(f);
+            PostProcess(f, false);
         }
         else Notify(L10n.T("Échec vidéo : %@", j.Name), err.Length > 200 ? err[^200..] : err);
         Jobs = Jobs.Where(x => x.Id != id).ToList();
@@ -662,8 +740,10 @@ sealed class Store
                 ["max-overall-download-limit"] = s.LimitArg,
                 ["dir"] = s.DefaultDir,
             });
+            lastLimit = s.LimitArg;
         }
         catch { }
+        await ApplySchedule();
     }
 
     public void Notify(string title, string body) => Program.Notify(title, body);

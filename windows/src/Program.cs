@@ -162,8 +162,10 @@ static class NativeHost
                 Directory.CreateDirectory(dir);
                 var name = Store.SafeName((string?)obj["filename"] is { Length: > 0 } f ? f : "fichier.torrent");
                 if (!name.EndsWith(".torrent", StringComparison.OrdinalIgnoreCase)) name += ".torrent";
-                url = Path.Combine(dir, name);
-                File.WriteAllBytes(url, Convert.FromBase64String(b64));
+                var path = Path.Combine(dir, name);
+                File.WriteAllBytes(path, Convert.FromBase64String(b64));
+                // transmis comme une capture (page d'origine gardée pour les règles par site)
+                url = Store.EncodeRafaleUrl(Encoding.UTF8.GetBytes(new JsonObject { ["url"] = path, ["referrer"] = (string?)obj["referrer"] }.ToJsonString()));
             }
             catch { Send(stdout, """{"ok":false}"""); return 0; }
         }

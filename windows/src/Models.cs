@@ -19,7 +19,19 @@ public sealed class AppSettings
     public string RemoveMode { get; set; } = "ask";      // ask | keep | delete (« Ne plus demander » mémorise le choix)
     public bool AskBeforeDownload { get; set; } = true;  // false : les captures partent aussitôt, avec un avis « lancé » (absent des anciens réglages = true)
 
-    [JsonIgnore] public string LimitArg => SpeedLimitKBs is int k ? $"{k}K" : "0";
+    // planificateur : plages horaires avec leur limite ; hors plage, SpeedLimitKBs
+    public List<Slot> Slots { get; set; } = [];
+    public bool OffPeakOnly { get; set; }
+    // fin d'un téléchargement local : SHA-256, extraction des archives
+    public bool HashOnDone { get; set; } = true;
+    public bool AutoExtract { get; set; }
+    public bool ExtractDelete { get; set; }
+    public List<SiteRule> SiteRules { get; set; } = [];
+
+    /// Limite en cours (Ko/s, 0 = aucune) : celle de la plage horaire, sinon la limite globale.
+    [JsonIgnore] public int LimitNow => Rules.LimitAt(Slots, SpeedLimitKBs, Rules.MinuteNow());
+    [JsonIgnore] public string LimitArg => LimitNow is > 0 and var k ? $"{k}K" : "0";
+    [JsonIgnore] public bool MayStartNow => Rules.MayStart(OffPeakOnly, Slots, Rules.MinuteNow());
     public AppSettings Clone() => (AppSettings)MemberwiseClone();
 }
 
@@ -31,6 +43,7 @@ public sealed record Job
     public string Status = "";           // active waiting paused error complete removed
     public string? Error;
     public bool IsHLS, IsTorrent, IsMetadata;
+    public bool Held;                    // mis en pause par le planificateur (heures creuses)
     public int Seeders;
     public long Upload;
 
@@ -69,9 +82,7 @@ public sealed class AddRequest
     public string? RemoteFolder { get; set; } // dossier distant pour ce téléchargement (null = celui du stockage)
 }
 
-public enum Category { Video, Music, Document, Archive, App, Image, Other }
-
-public static class Categories
+public static partial class Categories
 {
     public static readonly Category[] All = Enum.GetValues<Category>();
 
@@ -90,23 +101,6 @@ public static class Categories
 
     /// Jeton de couleur (suit le thème) : Theme.Brush(c.Token(), opacité).
     public static string Token(this Category c) => "cat." + c;
-
-    static readonly Dictionary<Category, string[]> exts = new()
-    {
-        [Category.Video] = ["mp4", "mkv", "mov", "avi", "webm", "m4v", "ts"],
-        [Category.Music] = ["mp3", "flac", "m4a", "wav", "aac", "ogg", "opus"],
-        [Category.Document] = ["pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "txt", "epub", "csv", "odt"],
-        [Category.Archive] = ["zip", "rar", "7z", "tar", "gz", "xz", "bz2", "tgz"],
-        [Category.App] = ["dmg", "pkg", "exe", "msi", "apk", "deb", "iso", "xci", "nsp"],
-        [Category.Image] = ["jpg", "jpeg", "png", "gif", "webp", "heic", "svg"],
-    };
-
-    public static Category Of(string name)
-    {
-        var e = System.IO.Path.GetExtension(name).TrimStart('.').ToLowerInvariant();
-        foreach (var (k, v) in exts) if (v.Contains(e)) return k;
-        return Category.Other;
-    }
 }
 
 static class KnownFolders
