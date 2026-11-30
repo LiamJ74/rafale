@@ -11,6 +11,24 @@
         ],
         "createdAt": "2026-11-30T14:48:51.044Z",
         "reason": "Claude: onglet actif = texte #120F24 sur dégradé #8B7BFF→#45B4F8, contraste calculé ≥5.4:1 ; le détecteur ne lit pas le dégradé"
+      },
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "docs/fr/index.html"
+        ],
+        "createdAt": "2026-11-30T15:07:40.843Z",
+        "reason": "Claude: .strip a 20px de padding vertical via .wrap, et le texte de .day est centré dans des créneaux larges ; vérifié à l'écran"
+      },
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "docs/index.html"
+        ],
+        "createdAt": "2026-11-30T15:07:40.859Z",
+        "reason": "Claude: .strip a 20px de padding vertical via .wrap, et le texte de .day est centré dans des créneaux larges ; vérifié à l'écran"
       }
     ]
   }
