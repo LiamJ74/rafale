@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rafale — installation et guide</title>
+<link rel="icon" href="icon.png">
+<style>
+:root{
+  --bg:#0F0D18; --glow:#2A2150; --surface:#1D1A2A; --stroke:#2E2A40;
+  --text:#EEEAF8; --muted:#A39DBB; --a:#8B7BFF; --b:#45B4F8; --on:#120F24;
+  --ok:#3ECF7A; --warn:#F5B84A; --r:14px;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,system-ui,sans-serif}
+body::before{content:"";position:fixed;inset:-20% -10% auto;height:70vh;background:radial-gradient(closest-side,var(--glow),transparent);pointer-events:none;z-index:-1}
+a{color:var(--b)}
+.wrap{max-width:980px;margin:0 auto;padding:0 20px}
+header{padding:56px 0 24px;display:flex;gap:20px;align-items:center;flex-wrap:wrap}
+header img{width:72px;height:72px}
+h1{font-size:clamp(2rem,5vw,3rem);margin:0;letter-spacing:-.02em;text-wrap:balance}
+.lead{color:var(--muted);font-size:1.1rem;max-width:62ch;margin:6px 0 0}
+nav{position:sticky;top:0;z-index:2;background:color-mix(in oklab,var(--bg) 88%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--stroke)}
+nav .wrap{display:flex;gap:18px;overflow-x:auto;padding-block:12px}
+nav a{color:var(--muted);text-decoration:none;white-space:nowrap;font-weight:500}
+nav a:hover{color:var(--text)}
+section{padding:40px 0 8px}
+h2{font-size:1.6rem;margin:0 0 14px;letter-spacing:-.01em}
+h3{font-size:1.1rem;margin:22px 0 6px}
+p,li{max-width:72ch}
+.dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px}
+.dl a{display:block;text-decoration:none;color:var(--text);background:var(--surface);border:1px solid var(--stroke);border-radius:var(--r);padding:18px;transition:border-color .2s,transform .2s}
+.dl a:hover{border-color:var(--a);transform:translateY(-2px)}
+.dl b{display:block;font-size:1.1rem}
+.dl span{color:var(--muted);font-size:.9rem}
+.dl .go{display:inline-block;margin-top:10px;padding:6px 14px;border-radius:999px;background:linear-gradient(135deg,var(--a),var(--b));color:var(--on);font-weight:600;font-size:.9rem}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+.tabs button{font:inherit;color:var(--muted);background:var(--surface);border:1px solid var(--stroke);border-radius:999px;padding:6px 16px;cursor:pointer}
+.tabs button[aria-selected=true]{color:var(--on);background:linear-gradient(135deg,var(--a),var(--b));border-color:transparent;font-weight:600}
+.panel{background:var(--surface);border:1px solid var(--stroke);border-radius:var(--r);padding:6px 22px 18px}
+ol li{margin:6px 0}
+code,kbd{font:.9em ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;background:#0006;border:1px solid var(--stroke);border-radius:6px;padding:1px 6px}
+.note{border:1px solid color-mix(in oklab,var(--warn) 45%,transparent);background:color-mix(in oklab,var(--warn) 9%,transparent);border-radius:var(--r);padding:12px 16px;margin:14px 0}
+.feat{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:4px 28px}
+.feat div{padding:10px 0;border-top:1px solid var(--stroke)}
+.feat b{display:block}
+.feat span{color:var(--muted);font-size:.95rem}
+details{border-top:1px solid var(--stroke);padding:12px 0}
+summary{cursor:pointer;font-weight:600}
+footer{color:var(--muted);font-size:.9rem;padding:48px 0 40px}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.dl a{transition:none}.dl a:hover{transform:none}}
+</style>
+</head>
+<body>
+<header class="wrap">
+  <img src="icon.png" alt="">
+  <div>
+    <h1>Rafale</h1>
+    <p class="lead">Gestionnaire de téléchargements rapide pour Mac, Windows et Android : plusieurs connexions par fichier, reprise après coupure, torrents, et envoi direct vers ton stockage (kDrive, WebDAV, S3, FTP, SFTP).</p>
+  </div>
+</header>
+
+<nav><div class="wrap">
+  <a href="#telecharger">Télécharger</a>
+  <a href="#installer">Installer</a>
+  <a href="#extension">Extension navigateur</a>
+  <a href="#stockages">Stockages</a>
+  <a href="#fonctions">Fonctions</a>
+  <a href="#faq">Questions</a>
+</div></nav>
+
+<main class="wrap">
+<section id="telecharger">
+  <h2>Télécharger</h2>
+  <div class="dl">
+    <a href="files/Rafale-1.1.0.dmg"><b>macOS</b><span>Rafale 1.1.0 · .dmg · macOS 14 ou plus</span><br><span class="go">Télécharger</span></a>
+    <a href="files/RafaleSetup-1.1.0.exe"><b>Windows</b><span>Rafale 1.1.0 · installateur .exe · Windows 10/11</span><br><span class="go">Télécharger</span></a>
+    <a href="files/Rafale-0.7.0.apk"><b>Android</b><span>Rafale 0.7.0 · .apk · Android 10 ou plus</span><br><span class="go">Télécharger</span></a>
+  </div>
+</section>
+
+<section id="installer">
+  <h2>Installer</h2>
+  <div class="tabs" role="tablist">
+    <button role="tab" aria-selected="true" data-p="mac">macOS</button>
+    <button role="tab" aria-selected="false" data-p="win">Windows</button>
+    <button role="tab" aria-selected="false" data-p="and">Android</button>
+  </div>
+  <div class="panel" id="mac">
+    <ol>
+      <li>Ouvre <code>Rafale-1.1.0.dmg</code> et glisse <b>Rafale</b> dans le dossier <b>Applications</b>.</li>
+      <li>Premier lancement : clic droit sur Rafale → <b>Ouvrir</b> → <b>Ouvrir</b>. macOS le demande une seule fois, parce que l'app n'est pas signée par un développeur enregistré chez Apple.</li>
+      <li>Si macOS refuse quand même : <b>Réglages Système → Confidentialité et sécurité</b>, en bas : <b>Ouvrir quand même</b>.</li>
+      <li>Rafale vit dans la barre des menus, en haut de l'écran. Fermer ou réduire la fenêtre ne coupe pas les téléchargements ; l'icône du haut la rouvre.</li>
+    </ol>
+  </div>
+  <div class="panel" id="win" hidden>
+    <ol>
+      <li>Lance <code>RafaleSetup-1.1.0.exe</code>. Pas besoin de droits administrateur : Rafale s'installe pour ton compte.</li>
+      <li>Si Windows affiche « Windows a protégé votre ordinateur » : <b>Informations complémentaires</b> → <b>Exécuter quand même</b>.</li>
+      <li>Rafale apparaît dans le menu Démarrer. Pour le désinstaller : <b>Paramètres → Applications → Applications installées → Rafale</b>. Tes fichiers téléchargés sont conservés.</li>
+      <li>Une mise à jour s'installe de la même façon, par-dessus : Rafale est fermé proprement puis relancé.</li>
+    </ol>
+  </div>
+  <div class="panel" id="and" hidden>
+    <ol>
+      <li>Ouvre le fichier <code>.apk</code> sur le téléphone. Android demande d'autoriser l'installation depuis ton navigateur ou ton gestionnaire de fichiers : accepte pour cette source.</li>
+      <li>Pour envoyer un lien à Rafale : <b>Partager → Rafale</b>, ou copie le lien puis ouvre Rafale, qui te le propose.</li>
+      <li>Ajoute la tuile <b>Rafale</b> dans les réglages rapides et le widget sur l'écran d'accueil pour ajouter un lien en un geste.</li>
+      <li>Avec root et le module Vector (LSPosed), active le module Rafale : les téléchargements de ton navigateur arrivent directement dans Rafale.</li>
+    </ol>
+  </div>
+</section>
+
+<section id="extension">
+  <h2>Extension navigateur (ordinateur)</h2>
+  <p>L'extension envoie à Rafale les téléchargements de ton navigateur, avec les cookies du lien pour que les téléchargements protégés par une connexion marchent aussi. Elle fonctionne avec Chrome, Edge, Brave, Arc, Vivaldi, Opera et les autres navigateurs basés sur Chromium. Firefox n'est pas pris en charge pour l'instant.</p>
+  <ol>
+    <li>Installe et lance Rafale une fois : il se déclare auprès des navigateurs installés.</li>
+    <li>Dans Rafale, clique sur <b>Installer l'extension</b> et suis les étapes : ouvre <code>chrome://extensions</code>, active le <b>mode développeur</b>, puis <b>Charger l'extension non empaquetée</b> et choisis le dossier indiqué par Rafale.</li>
+    <li>Épingle l'icône Rafale dans la barre du navigateur : elle permet de couper l'interception ou de régler la taille minimale des fichiers repris.</li>
+  </ol>
+  <p class="note">Bientôt : installation en un clic depuis le Chrome Web Store et Edge Add-ons.</p>
+</section>
+
+<section id="stockages">
+  <h2>Stockages en ligne</h2>
+  <p>Rafale peut envoyer un fichier terminé vers un stockage, ou télécharger directement dedans par morceaux sans remplir ton disque. Ajoute-les dans <b>Réglages → Stockages</b> (Android : onglet <b>Cloud</b>). Le bouton <b>Parcourir</b> permet de choisir le dossier distant.</p>
+  <h3>kDrive (Infomaniak)</h3>
+  <ol>
+    <li>Dans le Manager Infomaniak, ouvre <b>Profil → Développeur → Jetons d'API</b> (<a href="https://manager.infomaniak.com/v3/ng/profile/user/token/list" rel="noopener">lien direct</a>) et crée un jeton avec la portée <b>kDrive</b>.</li>
+    <li>Note l'<b>ID du drive</b> : c'est le nombre dans l'adresse quand ton kDrive est ouvert dans le navigateur (<code>…/kdrive/app/drive/<b>123456</b>/…</code>).</li>
+    <li>Dans Rafale, ajoute un stockage <b>kDrive</b>, colle l'ID et le jeton, puis <b>Tester la connexion</b> et <b>Enregistrer</b>.</li>
+  </ol>
+  <p>Le jeton reste sur ton appareil (Trousseau sur Mac, stockage chiffré sur Android, coffre Windows). Il n'est envoyé qu'à Infomaniak.</p>
+  <h3>WebDAV, S3, FTP, SFTP</h3>
+  <p>Nextcloud, ownCloud, un NAS (TrueNAS, Synology…), MinIO, Backblaze B2, Cloudflare R2 : renseigne l'adresse, l'utilisateur et le mot de passe ou la clé, puis teste la connexion.</p>
+</section>
+
+<section id="fonctions">
+  <h2>Fonctions</h2>
+  <div class="feat">
+    <div><b>Plusieurs connexions</b><span>Chaque fichier est découpé et téléchargé en parallèle ; une connexion libre reprend la moitié du plus gros morceau restant.</span></div>
+    <div><b>Règles par site</b><span>Exemple : tout ce qui vient d'un site donné part dans un dossier WebDAV précis et démarre tout de suite.</span></div>
+    <div><b>Planificateur</b><span>Plages horaires avec limite de vitesse, et option « heures creuses » qui retient les téléchargements jusqu'à la plage suivante.</span></div>
+    <div><b>Vérification SHA‑256</b><span>Colle la somme publiée par le site : Rafale compare. MD5 et SHA‑1 sont aussi reconnus.</span></div>
+    <div><b>Extraction automatique</b><span>Les archives zip, 7z et rar sont extraites à la fin du téléchargement, avec suppression optionnelle de l'archive.</span></div>
+    <div><b>Ajout en masse</b><span>Colle plusieurs liens d'un coup, ou un motif comme <code>photo[001-200].jpg</code>.</span></div>
+    <div><b>Torrents et magnets</b><span>Rafale ouvre les liens magnet et les fichiers .torrent.</span></div>
+    <div><b>Vidéos des pages</b><span>Les flux vidéo détectés par l'extension apparaissent dans son menu et se téléchargent en un clic.</span></div>
+  </div>
+</section>
+
+<section id="faq">
+  <h2>Questions</h2>
+  <details><summary>Un téléchargement a été coupé : je perds tout ?</summary><p>Non. Si le serveur accepte la reprise, Rafale repart d'où il s'était arrêté, même après un redémarrage.</p></details>
+  <details><summary>Un site demande une connexion et le téléchargement échoue dans Rafale</summary><p>Lance-le depuis le navigateur avec l'extension active : elle transmet les cookies du lien à Rafale. Un lien copié à la main n'a pas ces cookies.</p></details>
+  <details><summary>L'extension ne trouve pas Rafale</summary><p>Lance Rafale une fois après l'installation (il se déclare auprès des navigateurs), puis redémarre le navigateur.</p></details>
+  <details><summary>Où sont mes données ?</summary><p>Uniquement sur ton appareil et sur les stockages que tu configures. Pas de compte, pas de serveur Rafale, pas de statistiques d'utilisation.</p></details>
+</section>
+</main>
+
+<footer class="wrap">Rafale · logiciel libre (licence MIT) · <a href="https://github.com/LiamJ74/rafale" rel="noopener">code source sur GitHub</a></footer>
+
+<script>
+document.querySelectorAll('.tabs button').forEach(b => b.addEventListener('click', () => {
+  document.querySelectorAll('.tabs button').forEach(x => {
+    const on = x === b; x.setAttribute('aria-selected', on); document.getElementById(x.dataset.p).hidden = !on;
+  });
+}));
+// onglet du système de la personne
+const ua = navigator.userAgent;
+const pick = /Android/.test(ua) ? 'and' : /Windows/.test(ua) ? 'win' : null;
+if (pick) document.querySelector(`.tabs button[data-p=${pick}]`).click();
+</script>
+</body>
+</html>

@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "low-contrast",
+        "value": "*",
+        "files": [
+          "site/index.html"
+        ],
+        "createdAt": "2026-11-30T14:48:51.044Z",
+        "reason": "Claude: onglet actif = texte #120F24 sur dégradé #8B7BFF→#45B4F8, contraste calculé ≥5.4:1 ; le détecteur ne lit pas le dégradé"
+      }
+    ]
+  }
+}
