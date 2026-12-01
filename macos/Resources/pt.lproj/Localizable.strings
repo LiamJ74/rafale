@@ -337,3 +337,9 @@
 "Edge : installe-la en un clic depuis le store officiel." = "Edge: instale-a com um clique pela loja oficial.";
 "Ouvrir Edge Add-ons" = "Abrir Edge Add-ons";
 "Autres navigateurs (Chrome, Brave, Arc…) :" = "Outros navegadores (Chrome, Brave, Arc…):";
+
+"Tout supprimer" = "Excluir tudo";
+"Tout supprimer ?" = "Excluir tudo?";
+"Retirer tout de la liste" = "Remover tudo da lista";
+"Supprimer aussi les fichiers" = "Excluir também os arquivos";
+"Les téléchargements en cours, en pause et en erreur sont arrêtés. Les fichiers partiels ne peuvent pas être récupérés s'ils sont supprimés." = "Os downloads ativos, pausados e com erro são interrompidos. Arquivos parciais não podem ser recuperados depois de excluídos.";

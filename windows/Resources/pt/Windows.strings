@@ -130,3 +130,9 @@
 "Somme non reconnue" = "Soma não reconhecida";
 "%@ : correspond" = "%@: confere";
 "%@ : ne correspond pas" = "%@: não confere";
+
+"Tout supprimer" = "Excluir tudo";
+"Tout supprimer ?" = "Excluir tudo?";
+"Retirer tout de la liste" = "Remover tudo da lista";
+"Supprimer aussi les fichiers" = "Excluir também os arquivos";
+"Les téléchargements en cours, en pause et en erreur sont arrêtés. Les fichiers partiels ne peuvent pas être récupérés s'ils sont supprimés." = "Os downloads ativos, pausados e com erro são interrompidos. Arquivos parciais não podem ser recuperados depois de excluídos.";

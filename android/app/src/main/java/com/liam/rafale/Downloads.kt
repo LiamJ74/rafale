@@ -284,6 +284,7 @@ object Downloads {
         }
     }
 
+    fun removeAll(deleteFile: Boolean) = synchronized(tasks) { tasks.filter { it.status != Status.DONE }.map { it.id } }.forEach { remove(it, deleteFile) }
     fun pauseAll() = synchronized(tasks) { tasks.filter { it.status == Status.ACTIVE || it.status == Status.QUEUED }.map { it.id } }.forEach(::pause)
     fun resumeAll() = synchronized(tasks) { tasks.filter { it.status == Status.PAUSED }.map { it.id } }.forEach(::resume)
     fun clearDone() { synchronized(tasks) { tasks.removeAll { it.status == Status.DONE } }; schedule() }

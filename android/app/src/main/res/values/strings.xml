@@ -419,4 +419,9 @@
     <string name="cd_down">Descendre</string>
     <string name="rule_summary_auto">sans demander</string>
     <string name="rule_summary_ask">avec confirmation</string>
+    <string name="action_remove_all">Tout supprimer</string>
+    <string name="remove_all_title">Tout supprimer ?</string>
+    <string name="remove_all_keep">Retirer tout de la liste</string>
+    <string name="remove_all_delete">Supprimer aussi les fichiers</string>
+    <string name="remove_all_hint">Les téléchargements en cours, en pause et en erreur sont arrêtés. Les fichiers partiels ne peuvent pas être récupérés s\'ils sont supprimés.</string>
 </resources>

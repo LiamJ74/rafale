@@ -133,6 +133,7 @@ struct ContentView: View {
     @State private var sendSelection = false
     @State private var query = ""
     @FocusState private var searchFocused: Bool
+    @State private var confirmRemoveAll = false
 
     private var items: [Entry] { store.entries(nav).filter { matches(query, $0.name, $0.url) } }
 
@@ -157,7 +158,7 @@ struct ContentView: View {
         .sheet(isPresented: $sendSelection) { SendToSheet(items: store.selectedItems).environmentObject(cloud) }
         .frame(minWidth: 860, minHeight: 540)
         .onChange(of: nav) { store.selectedDone = [] }
-        .onAppear { if Self.screen == "settings" { openSettings() } }
+        .onAppear { if Self.screen == "settings" { openSettings() }; if Self.screen == "extension" { store.showExtensionHelp = true } }
         .onChange(of: store.focusSearch) { if store.focusSearch { searchFocused = true; store.focusSearch = false } }
     }
 
@@ -183,6 +184,17 @@ struct ContentView: View {
             }
             if nav == .status(.completed), !store.history.isEmpty {
                 Button("Vider") { store.clearHistory() }.buttonStyle(SecondaryButtonStyle())
+            }
+            if !store.jobs.isEmpty {
+                Button { confirmRemoveAll = true } label: { Image(systemName: "trash") }
+                    .buttonStyle(SecondaryButtonStyle()).help("Tout supprimer")
+                    .confirmationDialog("Tout supprimer ?", isPresented: $confirmRemoveAll) {
+                        Button("Retirer tout de la liste") { Task { await store.removeAll(deleteFile: false) } }
+                        Button("Supprimer aussi les fichiers", role: .destructive) { Task { await store.removeAll(deleteFile: true) } }
+                        Button("Annuler", role: .cancel) {}
+                    } message: {
+                        Text("Les téléchargements en cours, en pause et en erreur sont arrêtés. Les fichiers partiels ne peuvent pas être récupérés s'ils sont supprimés.")
+                    }
             }
             Button { Task { await store.pauseAll() } } label: { Image(systemName: "pause.fill") }
                 .buttonStyle(SecondaryButtonStyle()).help("Tout suspendre")
@@ -912,7 +924,7 @@ struct ExtensionHelp: View {
             }
             .padding(.top, 6)
         }
-        .frame(width: 520)
+        .frame(width: 580)
     }
 
     private func step(_ n: Int, _ t: LocalizedStringKey) -> some View {

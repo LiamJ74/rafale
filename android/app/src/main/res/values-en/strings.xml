@@ -396,4 +396,9 @@
     <string name="cd_down">Move down</string>
     <string name="rule_summary_auto">without asking</string>
     <string name="rule_summary_ask">with confirmation</string>
+    <string name="action_remove_all">Delete all</string>
+    <string name="remove_all_title">Delete everything?</string>
+    <string name="remove_all_keep">Remove all from list</string>
+    <string name="remove_all_delete">Also delete the files</string>
+    <string name="remove_all_hint">Active, paused and failed downloads are stopped. Partial files can\'t be recovered once deleted.</string>
 </resources>

@@ -8,10 +8,10 @@ namespace Rafale;
 static class RemoveDialog
 {
     /// "keep", "delete" ou null (annulé). Sans question si l'utilisateur a choisi « Ne plus demander ».
-    public static string? Ask(Window? owner, string name, bool finished)
+    public static string? Ask(Window? owner, string name, bool finished, bool all = false)
     {
         var mode = Store.Shared.Settings.RemoveMode;
-        if (mode is "keep" or "delete") return mode;
+        if (!all && mode is "keep" or "delete") return mode;
 
         string? choice = null;
         var w = new Window
@@ -35,11 +35,11 @@ static class RemoveDialog
                 Foreground = Theme.Brush("danger"), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
         });
         var texts = new StackPanel();
-        texts.Children.Add(new TextBlock { Text = L10n.T("Supprimer aussi le fichier ?"), FontSize = 16, FontWeight = FontWeights.Bold });
-        texts.Children.Add(new TextBlock { Text = name, FontSize = 12, Foreground = Theme.Brush("muted"), Margin = new Thickness(0, 4, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis, ToolTip = name });
+        texts.Children.Add(new TextBlock { Text = L10n.T(all ? "Tout supprimer ?" : "Supprimer aussi le fichier ?"), FontSize = 16, FontWeight = FontWeights.Bold });
+        texts.Children.Add(new TextBlock { Text = name, FontSize = 12, Foreground = Theme.Brush("muted"), Margin = new Thickness(0, 4, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis, ToolTip = name, Visibility = name == "" ? Visibility.Collapsed : Visibility.Visible });
         texts.Children.Add(new TextBlock
         {
-            Text = L10n.T(finished ? "Le fichier part dans la Corbeille." : "Le fichier partiel et son fichier .aria2 seront effacés."),
+            Text = L10n.T(all ? "Les téléchargements en cours, en pause et en erreur sont arrêtés. Les fichiers partiels ne peuvent pas être récupérés s'ils sont supprimés." : finished ? "Le fichier part dans la Corbeille." : "Le fichier partiel et son fichier .aria2 seront effacés."),
             FontSize = 12, Foreground = Theme.Brush("faint"), Margin = new Thickness(0, 8, 0, 0), TextWrapping = TextWrapping.Wrap,
         });
         head.Children.Add(texts);
@@ -51,7 +51,7 @@ static class RemoveDialog
         var neverRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(54, 16, 0, 0) };
         neverRow.Children.Add(never);
         neverRow.Children.Add(new TextBlock { Text = L10n.T("Ne plus demander"), FontSize = 12, Foreground = Theme.Brush("muted"), Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center });
-        root.Children.Add(neverRow);
+        if (!all) root.Children.Add(neverRow);
 
         var bar = new DockPanel { Margin = new Thickness(0, 20, 0, 0), LastChildFill = false };
         Button B(string text, string style, string? result)
@@ -67,10 +67,10 @@ static class RemoveDialog
             DockPanel.SetDock(b, Dock.Right);
             return b;
         }
-        var del = B("Supprimer le fichier", "Secondary", "delete");
+        var del = B(all ? "Supprimer aussi les fichiers" : "Supprimer le fichier", "Secondary", "delete");
         del.Foreground = Theme.Brush("danger");
         del.BorderBrush = Theme.Brush("danger", 0.4);
-        var keep = B("Retirer de la liste", "Primary", "keep");
+        var keep = B(all ? "Retirer tout de la liste" : "Retirer de la liste", "Primary", "keep");
         keep.IsDefault = true;
         var cancel = B("Annuler", "Secondary", null);
         cancel.IsCancel = true;

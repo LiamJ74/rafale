@@ -460,7 +460,7 @@ final class Store: ObservableObject {
         if j.isHLS {
             hls[j.id]?.0.terminate(); hls[j.id] = nil
             jobs.removeAll { $0.id == j.id }
-            if deleteFile { try? FileManager.default.removeItem(atPath: j.path) }
+            if deleteFile { Self.deleteFiles([j.path]) }
             return
         }
         if j.id.hasPrefix("chunk-") { Chunker.shared.remove(j); return await poll() }
@@ -469,11 +469,19 @@ final class Store: ObservableObject {
             try? await Task.sleep(nanoseconds: 300_000_000)
         }
         _ = try? await aria.call("aria2.removeDownloadResult", [j.id])
-        if deleteFile, !j.path.isEmpty {
-            try? FileManager.default.removeItem(atPath: j.path)
-            try? FileManager.default.removeItem(atPath: j.path + ".aria2")
-        }
+        if deleteFile, !j.path.isEmpty { Self.deleteFiles([j.path, j.path + ".aria2"]) }
         await poll()
+    }
+    func removeAll(deleteFile: Bool) async { for j in jobs { await remove(j, deleteFile: deleteFile) } }
+
+    /// Hors du thread principal : un disque externe qui ne répond plus ne doit pas figer l'app.
+    nonisolated static func deleteFiles(_ paths: [String], trash: Bool = false) {
+        Task.detached(priority: .utility) {
+            for p in paths {
+                if trash { try? FileManager.default.trashItem(at: URL(fileURLWithPath: p), resultingItemURL: nil) }
+                else { try? FileManager.default.removeItem(atPath: p) }
+            }
+        }
     }
     func pauseAll() async { Chunker.shared.pauseAll(); _ = try? await aria.call("aria2.pauseAll"); await poll() }
     func resumeAll() async { Chunker.shared.resumeAll(); _ = try? await aria.call("aria2.unpauseAll"); await poll() }
@@ -481,7 +489,7 @@ final class Store: ObservableObject {
     func clearHistory() { history = []; saveHistory() }
     func forget(_ f: Finished, trash: Bool = false) {
         // fichier terminé : corbeille plutôt que suppression définitive
-        if trash { try? FileManager.default.trashItem(at: URL(fileURLWithPath: f.path), resultingItemURL: nil) }
+        if trash { Self.deleteFiles([f.path], trash: true) }
         history.removeAll { $0.id == f.id }; saveHistory()
     }
 

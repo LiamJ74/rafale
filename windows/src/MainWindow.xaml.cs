@@ -360,6 +360,10 @@ public partial class MainWindow : Window
     void Add_Click(object s, RoutedEventArgs e) => ShowAdd();
     void Settings_Click(object s, RoutedEventArgs e) => new SettingsWindow { Owner = this }.ShowDialog();
     void Extension_Click(object s, RoutedEventArgs e) => new ExtensionWindow { Owner = this }.ShowDialog();
+    async void RemoveAll_Click(object s, RoutedEventArgs e)
+    {
+        if (store.Jobs.Count > 0 && RemoveDialog.Ask(this, "", false, all: true) is string c) await store.RemoveAll(c == "delete");
+    }
     async void PauseAll_Click(object s, RoutedEventArgs e) => await store.PauseAll();
     async void ResumeAll_Click(object s, RoutedEventArgs e) => await store.ResumeAll();
     void Clear_Click(object s, RoutedEventArgs e) => store.ClearHistory();

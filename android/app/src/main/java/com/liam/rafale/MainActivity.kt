@@ -71,6 +71,7 @@ enum class Screen { DOWNLOADS, CLOUD, STATS }
 
 /** Téléchargement dont on demande la suppression (menu, ou bouton « Annuler » d'une notification). */
 val removeRequest = mutableStateOf<String?>(null)
+const val REMOVE_ALL = "*all*"
 
 /** Retire un téléchargement : confirmation, ou choix mémorisé si « Ne plus demander ». */
 fun askRemove(id: String) {
@@ -167,6 +168,10 @@ fun Home() {
                     Spacer(Modifier.width(6.dp))
                 }
                 if (screen == Screen.DOWNLOADS) {
+                    if (items.any { it.status != Status.DONE }) {
+                        RoundIcon(Icons.Rounded.DeleteSweep, stringResource(R.string.action_remove_all)) { removeRequest.value = REMOVE_ALL }
+                        Spacer(Modifier.width(6.dp))
+                    }
                     RoundIcon(Icons.Rounded.Pause, stringResource(R.string.action_pause_all)) { Downloads.pauseAll() }
                     Spacer(Modifier.width(6.dp))
                     RoundIcon(Icons.Rounded.PlayArrow, stringResource(R.string.action_resume_all)) { Downloads.resumeAll() }
@@ -295,6 +300,7 @@ fun Home() {
     if (showAdd) AddSheet { showAdd = false }
     if (showSettings) SettingsSheet(settings) { showSettings = false }
     removeRequest.value?.let { id ->
+        if (id == REMOVE_ALL) return@let RemoveAllDialog { removeRequest.value = null }
         items.firstOrNull { it.id == id }?.let { RemoveDialog(it, settings) { removeRequest.value = null } }
             ?: run { removeRequest.value = null }
     }
@@ -388,6 +394,29 @@ private fun RemoveDialog(item: Item, s: Settings, onDismiss: () -> Unit) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Icon(Icons.Rounded.DeleteForever, null, tint = C.danger, modifier = Modifier.size(18.dp))
                     Text(stringResource(R.string.menu_delete_file), color = C.danger, style = MaterialTheme.typography.labelLarge)
+                }
+            }
+            TextButton(onDismiss, Modifier.align(Alignment.End)) { Text(stringResource(R.string.notif_cancel), color = C.muted) }
+        }
+    }
+}
+
+/** « Tout supprimer ? » : tous les téléchargements non terminés. Toujours demandé, même avec « Ne plus demander ». */
+@Composable
+private fun RemoveAllDialog(onDismiss: () -> Unit) {
+    fun apply(delete: Boolean) { Downloads.removeAll(delete); onDismiss() }
+    androidx.compose.ui.window.Dialog(onDismiss) {
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(C.sheet)
+            .border(1.dp, C.stroke, RoundedCornerShape(22.dp)).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(stringResource(R.string.remove_all_title), fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            Text(stringResource(R.string.remove_all_hint), fontSize = 13.sp, color = C.faint)
+            SecondaryButton(stringResource(R.string.remove_all_keep), Icons.Rounded.PlaylistRemove, Modifier.fillMaxWidth()) { apply(false) }
+            Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(C.danger.copy(alpha = 0.16f))
+                .border(1.dp, C.danger.copy(alpha = 0.4f), RoundedCornerShape(12.dp)).clickable { apply(true) }
+                .padding(vertical = 12.dp), contentAlignment = Alignment.Center) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Icon(Icons.Rounded.DeleteForever, null, tint = C.danger, modifier = Modifier.size(18.dp))
+                    Text(stringResource(R.string.remove_all_delete), color = C.danger, style = MaterialTheme.typography.labelLarge)
                 }
             }
             TextButton(onDismiss, Modifier.align(Alignment.End)) { Text(stringResource(R.string.notif_cancel), color = C.muted) }

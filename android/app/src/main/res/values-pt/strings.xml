@@ -404,4 +404,9 @@
     <string name="cd_down">Descer</string>
     <string name="rule_summary_auto">sem perguntar</string>
     <string name="rule_summary_ask">com confirmação</string>
+    <string name="action_remove_all">Excluir tudo</string>
+    <string name="remove_all_title">Excluir tudo?</string>
+    <string name="remove_all_keep">Remover tudo da lista</string>
+    <string name="remove_all_delete">Excluir também os arquivos</string>
+    <string name="remove_all_hint">Os downloads ativos, pausados e com erro são interrompidos. Arquivos parciais não podem ser recuperados depois de excluídos.</string>
 </resources>

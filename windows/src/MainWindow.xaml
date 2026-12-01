@@ -279,6 +279,9 @@
                     <Button DockPanel.Dock="Right" Style="{StaticResource Secondary}" Click="PauseAll_Click" ToolTip="{local:T 'Tout suspendre'}" AutomationProperties.Name="{local:T 'Tout suspendre'}" Margin="8,0,0,0">
                         <TextBlock Style="{StaticResource Icon}" Text="&#xE769;" Margin="0,2"/>
                     </Button>
+                    <Button DockPanel.Dock="Right" Style="{StaticResource Secondary}" Click="RemoveAll_Click" ToolTip="{local:T 'Tout supprimer'}" AutomationProperties.Name="{local:T 'Tout supprimer'}" Margin="8,0,0,0">
+                        <TextBlock Style="{StaticResource Icon}" Text="&#xE74D;" Margin="0,2"/>
+                    </Button>
                     <Button x:Name="ClearButton" DockPanel.Dock="Right" Style="{StaticResource Secondary}" Click="Clear_Click" Content="{local:T Vider}" Visibility="Collapsed"/>
                 </DockPanel>
 

@@ -19,8 +19,13 @@ enum NativeHost {
         Bundle.main.bundleURL.appendingPathComponent("Contents/MacOS/rafale-host").path
     }
 
+    /// Copie hors du paquet .app : le Finder et le sélecteur « Charger l'extension non empaquetée » n'entrent pas dans un .app.
     static var extensionDir: URL? {
-        Bundle.main.resourceURL?.appendingPathComponent("extension")
+        guard let src = Bundle.main.resourceURL?.appendingPathComponent("extension") else { return nil }
+        let dst = Store.supportDir.appendingPathComponent("extension")
+        let fm = FileManager.default
+        try? fm.removeItem(at: dst)
+        return (try? fm.copyItem(at: src, to: dst)) != nil ? dst : nil
     }
 
     static func install() {

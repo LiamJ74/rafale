@@ -136,3 +136,9 @@
 "Somme non reconnue" = "Somme non reconnue";
 "%@ : correspond" = "%@ : correspond";
 "%@ : ne correspond pas" = "%@ : ne correspond pas";
+
+"Tout supprimer" = "Tout supprimer";
+"Tout supprimer ?" = "Tout supprimer ?";
+"Retirer tout de la liste" = "Retirer tout de la liste";
+"Supprimer aussi les fichiers" = "Supprimer aussi les fichiers";
+"Les téléchargements en cours, en pause et en erreur sont arrêtés. Les fichiers partiels ne peuvent pas être récupérés s'ils sont supprimés." = "Les téléchargements en cours, en pause et en erreur sont arrêtés. Les fichiers partiels ne peuvent pas être récupérés s'ils sont supprimés.";

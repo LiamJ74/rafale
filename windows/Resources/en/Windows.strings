@@ -130,3 +130,9 @@
 "Somme non reconnue" = "Checksum not recognized";
 "%@ : correspond" = "%@: matches";
 "%@ : ne correspond pas" = "%@: does not match";
+
+"Tout supprimer" = "Delete All";
+"Tout supprimer ?" = "Delete everything?";
+"Retirer tout de la liste" = "Remove All from List";
+"Supprimer aussi les fichiers" = "Also Delete the Files";
+"Les téléchargements en cours, en pause et en erreur sont arrêtés. Les fichiers partiels ne peuvent pas être récupérés s'ils sont supprimés." = "Active, paused and failed downloads are stopped. Partial files can't be recovered once deleted.";

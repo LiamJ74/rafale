@@ -412,7 +412,7 @@ sealed class Store
         {
             if (hls.Remove(j.Id, out var h)) try { h.proc.Kill(); } catch { }
             Jobs = Jobs.Where(x => x.Id != j.Id).ToList();
-            if (deleteFile) { await Task.Delay(300); try { File.Delete(j.Path); } catch { } }
+            if (deleteFile) { await Task.Delay(300); _ = Task.Run(() => { try { File.Delete(j.Path); } catch { } }); }
             Changed?.Invoke();
             return;
         }
@@ -425,11 +425,18 @@ sealed class Store
         if (direct.Remove(j.Id)) SaveDirect();
         if (deleteFile && j.Path != "")
         {
-            try { if (Directory.Exists(j.Path)) Directory.Delete(j.Path, true); else File.Delete(j.Path); } catch { }
-            try { File.Delete(j.Path + ".aria2"); } catch { }
+            // hors du thread d'interface : un disque externe qui ne répond plus ne doit pas figer l'app
+            var p = j.Path;
+            _ = Task.Run(() =>
+            {
+                try { if (Directory.Exists(p)) Directory.Delete(p, true); else File.Delete(p); } catch { }
+                try { File.Delete(p + ".aria2"); } catch { }
+            });
         }
         await Poll();
     }
+
+    public async Task RemoveAll(bool deleteFile) { foreach (var j in Jobs.ToList()) await Remove(j, deleteFile); }
 
     public async Task PauseAll()
     {
