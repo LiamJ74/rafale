@@ -46,7 +46,7 @@ sealed class Aria2
             $"--max-concurrent-downloads={s.MaxConcurrent}",
             $"--split={s.Connections}",
             $"--max-connection-per-server={Math.Min(s.Connections, 16)}",
-            "--min-split-size=1M", "--file-allocation=none",
+            "--min-split-size=1M", "--file-allocation=none", "--stream-piece-selector=inorder",
             $"--max-overall-download-limit={s.LimitArg}",
             "--max-tries=5", "--retry-wait=3",
             $"--stop-with-process={Environment.ProcessId}",

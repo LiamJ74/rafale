@@ -37,7 +37,7 @@ final class Aria2 {
             "--max-concurrent-downloads=\(settings.maxConcurrent)",
             "--split=\(settings.connections)",
             "--max-connection-per-server=\(min(settings.connections, 16))",
-            "--min-split-size=1M", "--file-allocation=none",
+            "--min-split-size=1M", "--file-allocation=none", "--stream-piece-selector=inorder",
             "--max-overall-download-limit=\(settings.limitArg)",
             "--max-tries=5", "--retry-wait=3",
             "--stop-with-process=\(ProcessInfo.processInfo.processIdentifier)",
