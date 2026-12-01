@@ -771,7 +771,7 @@ struct StatusBar: View {
                 .padding(.horizontal, 8).padding(.vertical, 2)
                 .background(Theme.surface, in: Capsule()).overlay(Capsule().strokeBorder(Theme.stroke))
             Spacer()
-            Text("Rafale 1.0").foregroundStyle(Theme.faint)
+            Text("Rafale \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")").foregroundStyle(Theme.faint)
         }
         .font(.system(size: 11)).foregroundStyle(Theme.muted)
         .padding(.horizontal, 16).frame(height: 30)

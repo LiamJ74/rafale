@@ -171,6 +171,7 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        VersionText.Text = "Rafale " + System.Reflection.Assembly.GetExecutingAssembly().GetName().Version!.ToString(3);
         Theme.TitleBar(this, "sidebar");
         CommandBindings.Add(new CommandBinding(AddCommand, (_, _) => ShowAdd()));
         CommandBindings.Add(new CommandBinding(FindCommand, (_, _) => { Search.Focus(); Search.SelectAll(); }));

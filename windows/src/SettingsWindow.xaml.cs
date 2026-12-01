@@ -19,6 +19,7 @@ public partial class SettingsWindow : Window
     public SettingsWindow()
     {
         InitializeComponent();
+        VersionText.Text = "Rafale " + System.Reflection.Assembly.GetExecutingAssembly().GetName().Version!.ToString(3);
         Dialogs.Sheet(this);
         var s = store.Settings;
         DirText.Text = s.DefaultDir.Replace(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "~");

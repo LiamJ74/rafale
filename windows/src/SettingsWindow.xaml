@@ -290,7 +290,7 @@
                             <ControlTemplate TargetType="Button"><ContentPresenter/></ControlTemplate>
                         </Button.Template>
                     </Button>
-                    <TextBlock FontSize="11" Foreground="{DynamicResource Muted}" Text="Rafale 1.0"/>
+                    <TextBlock FontSize="11" Foreground="{DynamicResource Muted}" x:Name="VersionText"/>
                     <TextBlock FontSize="11" Foreground="{DynamicResource Faint}" Text="  ·  "/>
                     <TextBlock x:Name="AriaVersion" FontSize="11" Foreground="{DynamicResource Faint}" Text="…"/>
                 </DockPanel>
